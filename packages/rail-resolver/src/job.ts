@@ -16,6 +16,8 @@ export interface TickOptions {
   allTrains?: boolean;
   dryRun?: boolean;
   open?: boolean;
+  /** Keep this much SOL for settling, sweeping and the fee relay: below it, no new markets open. */
+  reserveSol?: number;
 }
 
 export interface TickReport {
@@ -23,6 +25,9 @@ export interface TickReport {
   settled: Settlement[];
   swept: { market: string; sigs?: string[]; memo?: string; error?: string }[];
   opened: OpenedMarket[];
+  /** Operator SOL at the start of the opening step, and whether opening was held back to keep the reserve. */
+  sol?: number;
+  heldForReserve?: boolean;
 }
 
 export async function runTick(client: PmAmmClient, rail: RailSource, o: TickOptions = {}): Promise<TickReport> {
@@ -49,7 +54,11 @@ export async function runTick(client: PmAmmClient, rail: RailSource, o: TickOpti
   }
 
   let opened: OpenedMarket[] = [];
-  if (o.open !== false) {
+  // Opening a market locks about 0.028 SOL of rent; settling costs a few thousand lamports.
+  // Hold back opening near the floor so arrived trains still settle and pay out.
+  const sol = (await client.connection.getBalance(authority, "confirmed")) / 1e9;
+  const heldForReserve = sol < (o.reserveSol ?? 0.06);
+  if (o.open !== false && !heldForReserve) {
     markets = await listTrainMarkets(client, authority);
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date());
     const openedToday = markets.filter((m) => runDate(m.spec.rid) === today).length;
@@ -64,5 +73,5 @@ export async function runTick(client: PmAmmClient, rail: RailSource, o: TickOpti
       dryRun: o.dryRun,
     });
   }
-  return { authority: authority.toBase58(), settled, swept, opened };
+  return { authority: authority.toBase58(), settled, swept, opened, sol, heldForReserve };
 }

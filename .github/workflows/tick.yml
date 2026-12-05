@@ -18,5 +18,5 @@ jobs:
         run: |
           if [ -z "$CRON_SECRET" ]; then echo "::notice::CRON_SECRET not set; skipping"; exit 0; fi
           code=$(curl -s -o out.json -w "%{http_code}" -m 120 -H "Authorization: Bearer $CRON_SECRET" "$SITE/api/cron/tick")
-          python3 -c "import json;d=json.load(open('out.json'));print(json.dumps({k:d.get(k) for k in ['settled','swept','error']},indent=1)[:4000]);print('opened',[o.get('market') for o in d.get('opened',[]) if o.get('market')])" || cat out.json
+          python3 -c "import json;d=json.load(open('out.json'));print(json.dumps({k:d.get(k) for k in ['settled','swept','sol','heldForReserve','error']},indent=1)[:4000]);print('opened',[o.get('market') for o in d.get('opened',[]) if o.get('market')])" || cat out.json
           test "$code" = "200"

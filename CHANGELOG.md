@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Job keeps a SOL reserve: below 0.06 SOL it stops opening new markets, so trains already covered still settle and pay out.
 - First live settlement: the 15:27 Whitstable to Victoria on 5 December arrived 13m35s late and was settled 59 seconds after arrival; cover paid automatically.
 - Rail resolver: Darwin client, settlement rule (late at threshold, cancelled counts as late), market naming, evidence memo.
 - Job (`runTick`): settles arrived trains, sweeps each pool and writes its result on-chain, opens markets for the next commuter trains from the live board.

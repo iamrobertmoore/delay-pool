@@ -17,6 +17,7 @@ export const GET = handle(async (req: Request) => {
     maxNew: Number(process.env.MAX_NEW ?? 3),
     maxPerDay: Number(process.env.MAX_PER_DAY ?? 10),
     allTrains: process.env.ALL_TRAINS === "1",
+    reserveSol: Number(process.env.RESERVE_SOL ?? 0.06),
   });
   await getBoard(true);
   return json(report);
