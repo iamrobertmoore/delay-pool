@@ -6,3 +6,5 @@
 - Board app: departure board with a price per train, live running status, one-tap cover quoted by simulation, automatic payout for the in-browser wallet, Solflare support, pool ledger read from chain.
 - Server pays all network fees and token-account rent; new wallets get devnet play money.
 - Live on Vercel; scheduled job via GitHub Actions with a daily Vercel cron fallback.
+- Markets open across both directions in departure order, so the daily cap is shared.
+- Design review round 1: the latest settled train stays pinned at the top of the board and replays its flip to PAID on load; a message line under the board says what happened; the button states the payout before you tap; new wallets see their play money arrive within seconds; desktop puts the buy panel beside a larger board.

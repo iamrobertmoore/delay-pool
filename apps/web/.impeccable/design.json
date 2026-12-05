@@ -1,0 +1,365 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T15:38:33+00:00",
+  "title": "Design System: Delay Pool",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Station Night",
+        "canonical": "#0a0a09",
+        "tonalRamp": [
+          "#20201e",
+          "#3f3f3a",
+          "#5f5f57",
+          "#808073",
+          "#9d9d93",
+          "#b9b9b3",
+          "#d6d6d2",
+          "#f3f3f2"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Board Housing",
+        "canonical": "#141311",
+        "tonalRamp": [
+          "#201f1d",
+          "#413e39",
+          "#625d55",
+          "#837d70",
+          "#9f9a90",
+          "#bbb7b1",
+          "#d6d5d2",
+          "#f3f2f2"
+        ]
+      },
+      "panel-raised": {
+        "role": "neutral",
+        "displayName": "Raised Housing",
+        "canonical": "#1b1a17",
+        "tonalRamp": [
+          "#201f1d",
+          "#413f39",
+          "#615e55",
+          "#837e70",
+          "#9f9b90",
+          "#bbb8b1",
+          "#d6d5d2",
+          "#f3f3f2"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Housing Seam",
+        "canonical": "#2a2722",
+        "tonalRamp": [
+          "#211f1c",
+          "#423e38",
+          "#635d53",
+          "#867c6d",
+          "#a29a8e",
+          "#bcb7b0",
+          "#d7d5d1",
+          "#f3f2f1"
+        ]
+      },
+      "amber": {
+        "role": "primary",
+        "displayName": "Platform Amber",
+        "canonical": "#ffb21a",
+        "tonalRamp": [
+          "#33250a",
+          "#6b4c0e",
+          "#aa750c",
+          "#f0a003",
+          "#f6b739",
+          "#f1c97b",
+          "#f2deb6",
+          "#faf5eb"
+        ]
+      },
+      "amber-dim": {
+        "role": "primary",
+        "displayName": "Dimmed Amber",
+        "canonical": "#b07f16",
+        "tonalRamp": [
+          "#2e240f",
+          "#614a19",
+          "#99721d",
+          "#d69b1d",
+          "#e1b24e",
+          "#e4c788",
+          "#ebddbd",
+          "#f8f4ec"
+        ]
+      },
+      "on-amber": {
+        "role": "primary",
+        "displayName": "Ink on Amber",
+        "canonical": "#1a1300",
+        "tonalRamp": [
+          "#33280a",
+          "#6b520e",
+          "#aa800c",
+          "#f0b003",
+          "#f6c339",
+          "#f1d17b",
+          "#f2e2b6",
+          "#faf6eb"
+        ]
+      },
+      "paid-green": {
+        "role": "secondary",
+        "displayName": "Paid Green",
+        "canonical": "#7dff6a",
+        "tonalRamp": [
+          "#10330a",
+          "#1a6b0e",
+          "#20aa0c",
+          "#21f003",
+          "#51f639",
+          "#8af17b",
+          "#bef2b6",
+          "#edfaeb"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Warm Paper",
+        "canonical": "#f3efe6",
+        "tonalRamp": [
+          "#262118",
+          "#4d432c",
+          "#77663f",
+          "#a38950",
+          "#b9a476",
+          "#cbbea1",
+          "#dfd8c9",
+          "#f5f3f0"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Concourse Grey",
+        "canonical": "#b4ab98",
+        "tonalRamp": [
+          "#22201b",
+          "#443f36",
+          "#68604f",
+          "#8c8067",
+          "#a69d89",
+          "#bfb9ac",
+          "#d9d6cf",
+          "#f3f3f1"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Signal Red",
+        "canonical": "#ff7a5c",
+        "tonalRamp": [
+          "#33120a",
+          "#6b1f0e",
+          "#aa290c",
+          "#f02e03",
+          "#f65c39",
+          "#f1907b",
+          "#f2c1b6",
+          "#faedeb"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "DELAY POOL wordmark and uppercase LED section headings."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Train time and price on each board row; 30px at desktop."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Destination on each board row; 24px at desktop."
+      },
+      "board-label": {
+        "displayName": "Board label",
+        "purpose": "Station header, clock and the scrolling message line."
+      },
+      "panel-title": {
+        "displayName": "Panel title",
+        "purpose": "Selected train in the buy panel, panel headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Base reading text."
+      },
+      "body-small": {
+        "displayName": "Body small",
+        "purpose": "Explanatory copy, 62ch measure."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Status line under a destination, captions, notes, legal lines."
+      }
+    },
+    "shadows": [
+      {
+        "name": "board-housing",
+        "value": "0 12px 32px rgba(0,0,0,.45)",
+        "purpose": "The board only; every other surface is flat."
+      },
+      {
+        "name": "open-glow",
+        "value": "text-shadow: 0 0 6px rgba(255,178,26,.25)",
+        "purpose": "Amber glyphs on rows still open for cover."
+      },
+      {
+        "name": "paid-glow",
+        "value": "text-shadow: 0 0 6px rgba(125,255,106,.35)",
+        "purpose": "Green glyphs on a row that settled late."
+      }
+    ],
+    "motion": [
+      {
+        "name": "led-retype",
+        "value": "70ms per character, left to right, glyph set A-Z 0-9 $",
+        "purpose": "Any board value change redraws like a platform display line. Reduced motion: instant swap."
+      },
+      {
+        "name": "settle-replay",
+        "value": "1400ms DUE hold, then re-type to PAID",
+        "purpose": "On load, the latest late train replays its settlement. Skipped under reduced motion."
+      },
+      {
+        "name": "row-colour",
+        "value": "color .5s cubic-bezier(.16,1,.3,1)",
+        "purpose": "A row easing from amber to green as it settles."
+      },
+      {
+        "name": "ticker",
+        "value": "translateX(-100%) 16s linear infinite",
+        "purpose": "The board's scrolling message line. Reduced motion: wraps and stands still."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "desktop",
+        "value": "960px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one amber-filled action per view; the label states cost and payout.",
+      "html": "<button class=\"ds-cta\">Cover for $1.00, pays $4.90</button>",
+      "css": ".ds-cta { width: 100%; background: var(--amber, #ffb21a); color: #1a1300; border: 0; border-radius: 8px; padding: 14px; font: 700 17px/1.2 var(--ui, Atkinson, system-ui, sans-serif); font-variant-numeric: tabular-nums; cursor: pointer; } .ds-cta:hover { filter: brightness(1.06); } .ds-cta:focus-visible { outline: 2px solid var(--amber, #ffb21a); outline-offset: 2px; } .ds-cta:disabled { opacity: .55; cursor: not-allowed; }"
+    },
+    {
+      "name": "Primary Button, waiting",
+      "kind": "button",
+      "refersTo": "button-primary-waiting",
+      "description": "Shown while play money is arriving: raised housing, amber outline, full opacity.",
+      "html": "<button class=\"ds-cta-wait\" disabled>Adding $10 of play money...</button>",
+      "css": ".ds-cta-wait { width: 100%; background: var(--panel-2, #1b1a17); color: var(--amber, #ffb21a); border: 1px solid var(--amber, #ffb21a); border-radius: 8px; padding: 14px; font: 700 17px/1.2 var(--ui, Atkinson, system-ui, sans-serif); cursor: progress; }"
+    },
+    {
+      "name": "Direction Tabs",
+      "kind": "nav",
+      "refersTo": "segment",
+      "description": "Equal-width outlined segments; the selected one turns amber, no fill.",
+      "html": "<div class=\"ds-tabs\" role=\"group\" aria-label=\"Direction\"><button aria-pressed=\"true\">To London</button><button aria-pressed=\"false\">Home to Whitstable</button></div>",
+      "css": ".ds-tabs { display: flex; gap: 6px; } .ds-tabs button { flex: 1; background: transparent; border: 1px solid var(--rule, #2a2722); color: var(--muted, #b4ab98); border-radius: 6px; padding: 7px 0; font: 700 13px/1.2 var(--ui, Atkinson, system-ui, sans-serif); cursor: pointer; } .ds-tabs button:hover { color: var(--ink, #f3efe6); } .ds-tabs button[aria-pressed=\"true\"] { border-color: var(--amber, #ffb21a); color: var(--amber, #ffb21a); } .ds-tabs button:focus-visible { outline: 2px solid var(--amber, #ffb21a); outline-offset: 2px; }"
+    },
+    {
+      "name": "Amount Picker",
+      "kind": "chip",
+      "refersTo": "amount-option",
+      "description": "Segmented cover amounts in tabular figures; selection is an amber outline.",
+      "html": "<div class=\"ds-amounts\" role=\"group\" aria-label=\"Cover amount\"><button aria-pressed=\"false\">$0.50</button><button aria-pressed=\"true\">$1.00</button><button aria-pressed=\"false\">$2.00</button></div>",
+      "css": ".ds-amounts { display: flex; gap: 8px; } .ds-amounts button { flex: 1; background: transparent; border: 1px solid var(--rule, #2a2722); color: var(--ink, #f3efe6); border-radius: 8px; padding: 10px 0; font: 700 16px/1.2 var(--ui, Atkinson, system-ui, sans-serif); font-variant-numeric: tabular-nums; cursor: pointer; } .ds-amounts button[aria-pressed=\"true\"] { border-color: var(--amber, #ffb21a); color: var(--amber, #ffb21a); } .ds-amounts button:focus-visible { outline: 2px solid var(--amber, #ffb21a); outline-offset: 2px; }"
+    },
+    {
+      "name": "Buy Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Flat housing with a 1px seam; Atkinson title and muted explanation.",
+      "html": "<section class=\"ds-panel\"><h2>15:27 Whitstable to Victoria, due 16:51</h2><p>If it arrives <b>16:56 or later</b>, or is cancelled, you are paid when it gets in.</p></section>",
+      "css": ".ds-panel { background: var(--panel, #141311); border: 1px solid var(--rule, #2a2722); border-radius: 10px; padding: 14px; color: var(--ink, #f3efe6); font-family: var(--ui, Atkinson, system-ui, sans-serif); } .ds-panel h2 { font: 700 17px/1.3 var(--ui, Atkinson, system-ui, sans-serif); margin: 0 0 6px; } .ds-panel p { color: var(--muted, #b4ab98); font-size: 14px; line-height: 1.45; margin: 0; } .ds-panel p b { color: var(--ink, #f3efe6); }"
+    },
+    {
+      "name": "Departure Board",
+      "kind": "custom",
+      "refersTo": "board",
+      "description": "The signature: dot-field housing, LED header, and rows in open, departed, paid and selected states.",
+      "html": "<section class=\"ds-board\"><div class=\"ds-bh\"><span>WHITSTABLE</span><span>15:27</span></div><button class=\"ds-row late\"><span class=\"t\">12:27</span><span class=\"d\">Victoria<small>Arrived 14:08, late</small></span><span class=\"p\">PAID<small>late</small></span></button><button class=\"ds-row open sel\"><span class=\"t\">15:27</span><span class=\"d\">Victoria<small>Late 5 min or more?</small></span><span class=\"p\">26¢<small>pays $1</small></span></button><button class=\"ds-row open\"><span class=\"t\">15:51</span><span class=\"d\">St Pancras<small>Late 5 min or more?</small></span><span class=\"p\">20¢<small>pays $1</small></span></button><button class=\"ds-row closed\"><span class=\"t\">14:51</span><span class=\"d\">St Pancras<small>Departed</small></span><span class=\"p\">--<small>closed</small></span></button></section>",
+      "css": ".ds-board { background-color: var(--panel, #141311); background-image: radial-gradient(rgba(255,178,26,.045) 1px, transparent 1.4px); background-size: 4px 4px; border: 1px solid var(--rule, #2a2722); border-radius: 10px; padding: 12px 12px 4px; box-shadow: 0 12px 32px rgba(0,0,0,.45); } .ds-bh span:last-child { margin-left: auto; } .ds-bh { display: flex; font: 700 15px/1 var(--led, Doto, ui-monospace, monospace); color: var(--amber, #ffb21a); padding-bottom: 10px; border-bottom: 1px solid var(--rule, #2a2722); } .ds-row { width: 100%; display: grid; grid-template-columns: 64px 1fr auto; gap: 10px; align-items: center; padding: 12px 6px; border: 0; border-bottom: 1px solid var(--rule, #2a2722); background: transparent; text-align: left; cursor: pointer; color: var(--amber, #ffb21a); } .ds-row:last-child { border-bottom: 0; } .ds-row .t, .ds-row .p { font: 900 22px/1 var(--led, Doto, ui-monospace, monospace); font-variant-numeric: tabular-nums; } .ds-row .p { text-align: right; } .ds-row .d { font: 700 18px/1.05 var(--led, Doto, ui-monospace, monospace); } .ds-row small { display: block; font: 400 12.5px/1.3 var(--ui, Atkinson, system-ui, sans-serif); color: var(--muted, #b4ab98); margin-top: 5px; } .ds-row .p small { font-size: 11px; margin-top: 0; } .ds-row > span { transition: color .5s cubic-bezier(.16,1,.3,1); } .ds-row.open > span { text-shadow: 0 0 6px rgba(255,178,26,.25); } .ds-row.closed { color: var(--amber-dim, #b07f16); } .ds-row.late { color: var(--green, #7dff6a); background-image: repeating-linear-gradient(0deg, transparent 0 3px, rgba(125,255,106,.05) 3px 4px); } .ds-row.late > span { text-shadow: 0 0 6px rgba(125,255,106,.35); } .ds-row.sel { outline: 2px solid var(--amber, #ffb21a); outline-offset: -2px; border-radius: 6px; } .ds-row:focus-visible { outline: 2px solid var(--amber, #ffb21a); outline-offset: 2px; }"
+    },
+    {
+      "name": "Fact Grid",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Two-column figures with 1px seam gaps; muted caption over an LED value.",
+      "html": "<dl class=\"ds-facts\"><div><dt>Trains covered</dt><dd>5</dd></div><div><dt>In open pools</dt><dd>$252</dd></div></dl>",
+      "css": ".ds-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--rule, #2a2722); border: 1px solid var(--rule, #2a2722); border-radius: 10px; overflow: hidden; margin: 0; } .ds-facts div { background: var(--panel, #141311); padding: 10px 12px; } .ds-facts dt { font: 400 12px/1.3 var(--ui, Atkinson, system-ui, sans-serif); color: var(--muted, #b4ab98); } .ds-facts dd { margin: 0; font: 900 20px/1.2 var(--led, Doto, ui-monospace, monospace); color: var(--amber, #ffb21a); font-variant-numeric: tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Platform Display",
+    "overview": "The interface is a UK station departure board, and the board is the market. Every train is a row of lit amber dots on a near-black housing: scheduled time on the left, destination in the middle, the price of cover on the right. When a train settles late, its row turns LED green and the price re-types itself, character by character, into PAID. Nothing in the app reaches for the trading-terminal vocabulary of charts, candles and order tickets; prices are read the way a commuter reads a departure time.\n\nTwo voices share the screen and never swap jobs. The dot-matrix face (Doto) is the board itself: times, destinations, prices, the station header, the clock, the scrolling message line and the few section headings that read like board captions. Everything a person reads as instructions, explanation or control text is set in Atkinson Hyperlegible Next, warm off-white on the dark ground, chosen for reading on a phone on a platform in poor light. The density is that of a real board: five or so rows, generous row height, one selected row at a time.\n\nThe world is dark only (`color-scheme: dark`). Depth is the housing and its faint field of unlit dots, not stacked cards. Motion is the board's own: a line redraws, a message scrolls, a settled row warms to green.",
+    "keyCharacteristics": [
+      "Amber dot-matrix on near-black, with LED green reserved for \"late, paid\".",
+      "Doto for everything the board displays; Atkinson Hyperlegible Next for everything a person reads or presses.",
+      "Tabular figures for every time, price and amount.",
+      "Status is always spelled out (PAID, ON TIME, closed) as well as coloured.",
+      "One signature motion: the left-to-right re-type of a board line.",
+      "Mobile first in a 440px column; at 960px the board takes the room and the buy panel sits beside it."
+    ],
+    "rules": [
+      {
+        "name": "The Green Means Paid Rule",
+        "body": "Paid Green appears only for an outcome in the commuter's favour: a train that ran late and paid out, a payment that landed, a pool result above zero. It is never decoration, never a hover, never a generic \"success\" for unrelated actions.",
+        "section": "colors"
+      },
+      {
+        "name": "The Lit Dot Rule",
+        "body": "Amber is light, not paint. It colours glyphs, outlines and the one primary button; it is never a large background field, and there is one amber-filled button per view.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Voices Rule",
+        "body": "If the board would show it, it is Doto; if a person needs to read, understand or press it, it is Atkinson. Doto never sets a sentence of explanation (the board's own scrolling message line is the one sentence it carries), and Atkinson never sets a time or price on the board.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Every time, price, balance and amount uses tabular figures (`font-variant-numeric: tabular-nums`), so columns of trains and ledger rows align digit for digit.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Housing Rule",
+        "body": "Only the board is lifted. Every other surface is flat on the ground with a 1px seam.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** put every time, destination and price that belongs to a train in Doto amber, with tabular figures.",
+      "**Do** spell out every state in words on the row (PAID, ON TIME, closed, pays $1) as well as in colour.",
+      "**Do** reserve Paid Green for a late train that paid out and for money that reached the commuter or the pool.",
+      "**Do** change board values with the left-to-right re-type, and honour reduced motion by swapping instantly.",
+      "**Do** keep the National Rail attribution and the unofficial notice inside the board housing, and the devnet notice beside the buy panel.",
+      "**Do** keep one amber-filled primary button per view, labelled with what it costs and what it pays."
+    ],
+    "donts": [
+      "**Don't** set explanatory sentences, notes or button labels in Doto; the dot face is for what the board displays and for short board-style captions.",
+      "**Don't** add charts, candlesticks, order books or trading-terminal panels; the board row is the market.",
+      "**Don't** fill large areas with amber or green; they are light sources on a dark housing.",
+      "**Don't** add shadows to panels or controls; only the board housing is lifted.",
+      "**Don't** introduce a light theme; the display is dark by nature."
+    ]
+  }
+}
