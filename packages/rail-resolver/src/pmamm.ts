@@ -92,13 +92,20 @@ export async function openMarkets(client: PmAmmClient, rail: RailSource, existin
   const results: OpenedMarket[] = [];
   let opened = 0;
 
+  // Gather every route's next four hours (two board reads each: the board looks at
+  // most 4 h ahead), then open in departure order so the daily cap is shared fairly.
+  type Svc = Awaited<ReturnType<RailSource["departures"]>>[number];
+  const candidates: { route: Route; svc: Svc }[] = [];
   for (const route of o.routes) {
-    // Two board reads cover the next four hours (the board looks at most 4 h ahead).
-    const seen = new Map<string, Awaited<ReturnType<RailSource["departures"]>>[number]>();
+    const seen = new Map<string, Svc>();
     for (const [off, win] of [[0, 120], [119, 120]] as const) {
       for (const s of await rail.departures(route.from, route.to, off, win)) seen.set(s.rid, s);
     }
-    for (const svc of [...seen.values()].sort((a, b) => a.std.localeCompare(b.std))) {
+    for (const svc of seen.values()) candidates.push({ route, svc });
+  }
+  candidates.sort((a, b) => a.svc.std.localeCompare(b.svc.std));
+  {
+    for (const { route, svc } of candidates) {
       const std = hhmm(svc.std);
       const spec: TrainMarketSpec = { from: route.from, to: route.to, std, thresholdMin: o.thresholdMin, rid: svc.rid };
       const key = `${spec.rid}|${spec.from}|${spec.to}|${spec.thresholdMin}`;
