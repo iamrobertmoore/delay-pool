@@ -9,3 +9,8 @@ coverage/
 keys/
 .vercel
 .DS_Store
+**/.impeccable/sketches/
+**/.impeccable/review/
+**/.impeccable/mocks/
+next-env.d.ts
+*.tsbuildinfo

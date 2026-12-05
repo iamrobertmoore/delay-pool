@@ -1,0 +1,117 @@
+import "server-only";
+import { getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { i80f48ToNumber, priceFromReserves } from "@pm-amm/sdk/math";
+import { decide, isSet, listTrainMarkets, londonToUnix, runDate, type TrainMarket } from "@delay-pool/rail-resolver";
+import { authority, chain } from "./chain";
+import { STATIONS, type Board, type BoardRow } from "../types";
+
+const TTL_MS = 20_000;
+let memo: { at: number; board: Board; markets: TrainMarket[] } | null = null;
+const settlementCache = new Map<string, BoardRow["settlement"]>();
+
+export function priceOf(m: TrainMarket, nowUnix: number): number | null {
+  const left = m.account.endTs.toNumber() - nowUnix;
+  if (left <= 0 || m.account.resolved) return null;
+  const lEff = i80f48ToNumber(m.account.lZero) * Math.sqrt(left);
+  return priceFromReserves(i80f48ToNumber(m.account.reserveYes), i80f48ToNumber(m.account.reserveNo), lEff);
+}
+
+async function settlementOf(m: TrainMarket): Promise<BoardRow["settlement"]> {
+  const key = m.address.toBase58();
+  if (settlementCache.has(key)) return settlementCache.get(key);
+  const sigs = await chain().conn.getSignaturesForAddress(m.address, { limit: 20 });
+  const hit = sigs.find((s) => s.memo && s.memo.includes("DelayPool") && !s.err);
+  if (!hit) return undefined;
+  const memoText = hit.memo!.replace(/^\[\d+\]\s*/, "");
+  const out = { signature: hit.signature, memo: memoText, at: hit.blockTime ?? null };
+  settlementCache.set(key, out);
+  return out;
+}
+
+const hm = (t?: string | null) => (t && isSet(t) ? t.slice(11, 16) : undefined);
+
+async function liveOf(m: TrainMarket, now: number): Promise<BoardRow["live"]> {
+  try {
+    const svc = await chain().rail.service(m.spec.rid);
+    if (!svc) return { status: "No live data" };
+    const o = decide(m.spec, svc, now);
+    const dest = svc.locations.find((l, i) => l.crs === m.spec.to && i > svc.locations.findIndex((x) => x.crs === m.spec.from));
+    const origin = svc.locations.find((l) => l.crs === m.spec.from);
+    const sta = dest?.sta && isSet(dest.sta) ? dest.sta : undefined;
+    if (o.kind === "cancelled") return { status: `Cancelled at ${o.at}`, cancelled: true };
+    if (o.kind === "late" || o.kind === "on_time") {
+      const min = Math.floor(o.delaySec / 60);
+      return { status: min >= 1 ? `Arrived ${hm(o.actual)}, ${min} min late` : `Arrived ${hm(o.actual)}, on time`, delayMin: min, ata: hm(o.actual), sta: hm(sta) };
+    }
+    // Not arrived: show expected arrival if Darwin forecasts one.
+    const eta = dest?.eta && isSet(dest.eta) ? dest.eta : undefined;
+    const departed = origin?.atd && isSet(origin.atd);
+    if (eta && sta) {
+      const d = Math.round((londonToUnix(eta) - londonToUnix(sta)) / 60);
+      const lead = departed ? "On its way" : "Expected";
+      return { status: d >= 1 ? `${lead}, due ${hm(eta)} (${d} min late)` : `${lead}, due ${hm(sta)} on time`, delayMin: Math.max(0, d), eta: hm(eta), sta: hm(sta) };
+    }
+    return { status: departed ? "On its way" : `Due ${hm(sta) ?? "?"}`, sta: hm(sta) };
+  } catch {
+    return { status: "Live data unavailable" };
+  }
+}
+
+export async function getBoard(force = false): Promise<{ board: Board; markets: TrainMarket[] }> {
+  if (!force && memo && Date.now() - memo.at < TTL_MS) return memo;
+  const { conn, client } = chain();
+  const now = Math.floor(Date.now() / 1000);
+  const markets = await listTrainMarkets(client, authority());
+  // Today and yesterday only, UK date.
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date());
+  const yest = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date(Date.now() - 86_400_000));
+  const recent = markets.filter((m) => [today, yest].includes(runDate(m.spec.rid)));
+
+  const vaults = recent.map((m) => client.marketVault(m.address));
+  const vaultInfos = vaults.length ? await conn.getMultipleParsedAccounts(vaults) : { value: [] };
+
+  const rows: BoardRow[] = await Promise.all(
+    recent.map(async (m, i): Promise<BoardRow> => {
+      const resolved = m.account.resolved;
+      const yesWon = resolved && m.account.winningSide === 1;
+      const closed = m.account.endTs.toNumber() <= now;
+      const state: BoardRow["state"] = resolved ? (yesWon ? "late" : "on_time") : closed ? "closed" : "open";
+      const info = vaultInfos.value[i] as { data?: { parsed?: { info?: { tokenAmount?: { uiAmount?: number } } } } } | null;
+      return {
+        market: m.address.toBase58(),
+        from: m.spec.from,
+        to: m.spec.to,
+        fromName: STATIONS[m.spec.from] ?? m.spec.from,
+        toName: STATIONS[m.spec.to] ?? m.spec.to,
+        std: m.spec.std,
+        date: runDate(m.spec.rid),
+        rid: m.spec.rid,
+        thresholdMin: m.spec.thresholdMin,
+        closesAt: m.account.endTs.toNumber(),
+        state,
+        price: priceOf(m, now),
+        pool: info?.data?.parsed?.info?.tokenAmount?.uiAmount ?? 0,
+        live: resolved ? undefined : await liveOf(m, now),
+        settlement: resolved ? await settlementOf(m) : undefined,
+      };
+    }),
+  );
+  rows.sort((a, b) => (a.date + a.std).localeCompare(b.date + b.std));
+  const board: Board = {
+    generatedAt: now,
+    authority: authority().toBase58(),
+    rows,
+    stats: {
+      markets: markets.length,
+      settled: markets.filter((m) => m.account.resolved).length,
+      late: markets.filter((m) => m.account.resolved && m.account.winningSide === 1).length,
+      openPool: rows.filter((r) => r.state === "open").reduce((s, r) => s + r.pool, 0),
+    },
+  };
+  memo = { at: Date.now(), board, markets };
+  return memo;
+}
+
+export function yesAta(market: TrainMarket, owner: Parameters<typeof getAssociatedTokenAddressSync>[1]) {
+  return getAssociatedTokenAddressSync(market.account.yesMint, owner);
+}

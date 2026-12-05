@@ -1,0 +1,59 @@
+export type RowState = "open" | "closed" | "late" | "on_time";
+
+export interface BoardRow {
+  market: string;
+  from: string;
+  to: string;
+  fromName: string;
+  toName: string;
+  /** Scheduled departure, UK local "HH:MM". */
+  std: string;
+  /** Running date "YYYY-MM-DD". */
+  date: string;
+  rid: string;
+  thresholdMin: number;
+  /** Trading closes at this unix time (scheduled departure). */
+  closesAt: number;
+  state: RowState;
+  /** YES price, 0..1, while trading. */
+  price: number | null;
+  /** Collateral in the pool, USDC. */
+  pool: number;
+  /** Live running status from Darwin, for trains not yet settled. */
+  live?: {
+    status: string;
+    delayMin?: number;
+    cancelled?: boolean;
+    eta?: string;
+    ata?: string;
+    sta?: string;
+  };
+  /** Settlement, once written on-chain. */
+  settlement?: { signature: string; memo: string; at: number | null };
+}
+
+export interface Board {
+  generatedAt: number;
+  authority: string;
+  rows: BoardRow[];
+  stats: { markets: number; settled: number; late: number; openPool: number };
+}
+
+export interface Position {
+  market: string;
+  yes: number;
+  no: number;
+  claimable: boolean;
+}
+
+export interface Me {
+  wallet: string;
+  usdc: number;
+  positions: Position[];
+}
+
+export const STATIONS: Record<string, string> = {
+  WHI: "Whitstable",
+  VIC: "London Victoria",
+  STP: "London St Pancras",
+};
