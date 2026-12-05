@@ -9,9 +9,16 @@ const TTL_MS = 20_000;
 let memo: { at: number; board: Board; markets: TrainMarket[] } | null = null;
 const settlementCache = new Map<string, BoardRow["settlement"]>();
 
+/**
+ * Current YES price. The program's accrual shrinks both reserves with L_eff at a
+ * constant price, so the live price is the one implied at the last accrual:
+ * P = Phi((y - x) / L_eff(last_accrual_ts)). Using L_eff(now) with stale reserves
+ * would drift the price towards 0 or 1 as departure nears.
+ */
 export function priceOf(m: TrainMarket, nowUnix: number): number | null {
-  const left = m.account.endTs.toNumber() - nowUnix;
-  if (left <= 0 || m.account.resolved) return null;
+  const end = m.account.endTs.toNumber();
+  if (end - nowUnix <= 0 || m.account.resolved) return null;
+  const left = Math.max(1, end - m.account.lastAccrualTs.toNumber());
   const lEff = i80f48ToNumber(m.account.lZero) * Math.sqrt(left);
   return priceFromReserves(i80f48ToNumber(m.account.reserveYes), i80f48ToNumber(m.account.reserveNo), lEff);
 }

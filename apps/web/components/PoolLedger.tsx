@@ -25,10 +25,10 @@ export function PoolLedger({ board }: { board: Board | null }) {
         train is late, and keeps the rest when it runs on time. These are its results, as written on-chain after each settlement.
       </p>
       <dl className="facts">
-        <div><dt>Pools settled</dt><dd>{ledger ? ledger.pools : "..."}</dd></div>
-        <div><dt>Pool result</dt><dd>{ledger ? signed(ledger.net) : "..."}</dd></div>
-        <div><dt>Put in</dt><dd>{ledger ? money(ledger.deposited) : "..."}</dd></div>
-        <div><dt>Return</dt><dd>{ledger ? `${ledger.returnPct >= 0 ? "+" : ""}${ledger.returnPct.toFixed(2)}%` : "..."}</dd></div>
+        <div><dt>Pools settled</dt><dd>{ledger ? ledger.pools : "--"}</dd></div>
+        <div><dt>Pool result</dt><dd>{ledger ? signed(ledger.net) : "--"}</dd></div>
+        <div><dt>Put in</dt><dd>{ledger ? money(ledger.deposited) : "--"}</dd></div>
+        <div><dt>Return</dt><dd>{ledger ? `${ledger.returnPct >= 0 ? "+" : ""}${ledger.returnPct.toFixed(2)}%` : "--"}</dd></div>
       </dl>
       {ledger && ledger.results.length > 0 && (
         <table className="ledger">

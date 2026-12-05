@@ -18,8 +18,8 @@ function ukToday(offsetDays = 0) {
 
 interface Quote { tx: string; yesOut: number; amountIn: number; at: number; market: string }
 
-export function BoardApp() {
-  const [board, setBoard] = useState<Board | null>(null);
+export function BoardApp({ initial }: { initial: Board | null }) {
+  const [board, setBoard] = useState<Board | null>(initial);
   const [boardErr, setBoardErr] = useState<string | null>(null);
   const [wallet, setWallet] = useState<AppWallet | null>(null);
   const [me, setMe] = useState<Me | null>(null);
