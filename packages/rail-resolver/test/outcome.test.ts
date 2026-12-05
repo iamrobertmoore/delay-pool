@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import late17 from "./fixtures/service-late-17m.json";
-import { decide, evidence, REVIEW_AFTER_SEC, type ServiceDetails, londonToUnix } from "../src/index.js";
+import { decide, evidence, REVIEW_AFTER_SEC } from "../src/outcome.js";
+import type { ServiceDetails } from "../src/darwin.js";
+import { londonToUnix } from "../src/time.js";
 
 const svc = late17 as unknown as ServiceDetails;
 const NOW = londonToUnix("2026-12-05T15:00:00");

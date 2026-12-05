@@ -14,3 +14,4 @@ keys/
 **/.impeccable/mocks/
 next-env.d.ts
 *.tsbuildinfo
+.env*

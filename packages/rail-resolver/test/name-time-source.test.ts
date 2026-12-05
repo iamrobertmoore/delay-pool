@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import deps from "./fixtures/departures-whi-to-vic.json";
-import { encodeMarketName, huxleySource, londonToUnix, parseMarketName, runDate } from "../src/index.js";
+import { encodeMarketName, parseMarketName, runDate } from "../src/market-name.js";
+import { huxleySource } from "../src/darwin.js";
+import { londonToUnix } from "../src/time.js";
 
 describe("market name", () => {
   const spec = { from: "WHI", to: "VIC", std: "07:42", thresholdMin: 5, rid: "202612078012345" };
