@@ -127,7 +127,10 @@ export function BoardApp({ initial }: { initial: Board | null }) {
   const pinned = latest && !tabRows.some((r) => r.market === latest.market) ? latest : null;
   const rows = pinned ? [pinned, ...tabRows] : tabRows;
   const flipMarket = latest?.state === "late" ? latest.market : null;
-  const sel = (board?.rows ?? []).find((r) => r.market === selected) ?? tabRows.find((r) => r.state === "open") ?? null;
+  // With nothing open (overnight, between peaks) the panel shows the latest settled train
+  // and its on-chain record, rather than standing empty.
+  const anyOpen = (board?.rows ?? []).some((r) => r.state === "open");
+  const sel = (board?.rows ?? []).find((r) => r.market === selected) ?? tabRows.find((r) => r.state === "open") ?? latest ?? null;
   const estimate = sel?.state === "open" && sel.price ? (amount * (1 - FEE)) / sel.price : null;
   const lateMin = latest ? lateMinutes(latest.settlement?.memo) : NaN;
   const ticker = latest
@@ -308,6 +311,12 @@ export function BoardApp({ initial }: { initial: Board | null }) {
           {msg && (
             <p className={msg.kind}>
               {msg.text} {msg.sig && <a href={explorerTx(msg.sig)} target="_blank" rel="noreferrer">View transaction</a>}
+            </p>
+          )}
+          {!anyOpen && (
+            <p className="note">
+              No train is open for cover right now. Cover opens up to four hours before departure: weekday mornings to London, weekday evenings home, and
+              daytime at weekends.
             </p>
           )}
           <p className="note">Delay Repay: from <b>15 min</b>, weeks later, by form. Delay Pool: from <b>{sel.thresholdMin} min</b>, minutes after arrival, nothing to fill in.</p>
