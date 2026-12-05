@@ -57,3 +57,12 @@ export const STATIONS: Record<string, string> = {
   VIC: "London Victoria",
   STP: "London St Pancras",
 };
+
+export interface PoolLedger {
+  operator: string;
+  pools: number;
+  deposited: number;
+  net: number;
+  returnPct: number;
+  results: { rid: string; from: string; to: string; std: string; deposited: number; returned: number; net: number; signature: string; at: number | null }[];
+}

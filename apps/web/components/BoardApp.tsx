@@ -4,6 +4,7 @@ import type { Board, BoardRow, Me } from "@/lib/types";
 import { burnerWallet, paidRecords, savePaid, signAndSend, solflareWallet, type AppWallet, type PaidRecord } from "@/lib/client/wallet";
 import { cents, friendly, money, plusMinutes, shortStation } from "@/lib/format";
 import { LedText } from "./LedText";
+import { PoolLedger } from "./PoolLedger";
 
 const AMOUNTS = [0.5, 1, 2];
 const explorerTx = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
@@ -278,6 +279,8 @@ export function BoardApp() {
         )}
         <p>Why Solana: settling a train and paying everyone costs a fraction of a cent and takes about a second. Opening a train&apos;s market costs about 0.028 SOL once, so we cover the trains commuters actually ride.</p>
       </section>
+
+      <PoolLedger board={board} />
 
       <p className="legal">
         Devnet demonstration with play money. Not a regulated product and not available as a financial service. Wallet:{" "}

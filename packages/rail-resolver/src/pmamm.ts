@@ -4,10 +4,12 @@
 // can be settled this way by whoever holds its authority key.
 
 import { ComputeBudgetProgram, PublicKey, TransactionInstruction } from "@solana/web3.js";
+import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { PmAmmClient, randomU48, type MarketAccount } from "@pm-amm/sdk";
 import { decide, evidence, type Outcome } from "./outcome.js";
 import { encodeMarketName, parseMarketName, type TrainMarketSpec } from "./market-name.js";
 import type { RailSource } from "./darwin.js";
+import { parsePoolMemo, type PoolResult } from "./memo.js";
 import { hhmm, londonToUnix } from "./time.js";
 
 export const PM_AMM_PROGRAM_ID = new PublicKey("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y");
@@ -169,10 +171,44 @@ export async function settleDue(
   return out;
 }
 
-/** After settlement, pull the pool's remaining collateral back to the authority (the LP). */
-export async function sweepPool(client: PmAmmClient, market: PublicKey): Promise<string[]> {
+export interface SweepResult {
+  sigs: string[];
+  deposited: number;
+  returned: number;
+  memo: string;
+}
+
+/**
+ * After settlement, pull the pool's remaining collateral back to the authority (the
+ * liquidity provider), then write the pool's result on-chain as a memo:
+ *   "DelayPool pool WHI 15:27>VIC: in 50.00 out 52.31 net +2.31"
+ * The pool page reads these memos, so the return figure is measured, not modelled.
+ */
+export async function sweepPool(client: PmAmmClient, m: TrainMarket): Promise<SweepResult> {
+  const authority = client.walletPubkey();
+  const conn = client.connection;
+  const usdcAta = getAssociatedTokenAddressSync(m.account.collateralMint, authority);
+  const bal = async () => Number((await conn.getTokenAccountBalance(usdcAta, "confirmed")).value.amount) / 1e6;
+  const lp = await client.fetchLpPosition(m.address, authority);
+  const deposited = lp ? lp.collateralDeposited.toNumber() / 1e6 : 0;
+  const before = await bal();
   const sigs: string[] = [];
-  sigs.push(await client.send.claimLpResiduals(market));
-  sigs.push(await client.send.claimWinnings(market));
-  return sigs;
+  sigs.push(await client.send.claimLpResiduals(m.address));
+  sigs.push(await client.send.claimWinnings(m.address));
+  const returned = (await bal()) - before;
+  const net = returned - deposited;
+  const memo = `DelayPool pool ${m.spec.from} ${m.spec.std}>${m.spec.to} r${m.spec.rid}: in ${deposited.toFixed(2)} out ${returned.toFixed(2)} net ${net >= 0 ? "+" : ""}${net.toFixed(2)}`;
+  sigs.push(await client.sendIxs([memoIx(memo, authority), memoIx(`market ${m.address.toBase58()}`)]));
+  return { sigs, deposited, returned, memo };
+}
+
+/** Pool results written by `sweepPool`, read back from the authority's recent transactions. */
+export async function poolResults(client: PmAmmClient, authority = client.walletPubkey(), limit = 1000): Promise<PoolResult[]> {
+  const sigs = await client.connection.getSignaturesForAddress(authority, { limit });
+  const out: PoolResult[] = [];
+  for (const s of sigs) {
+    const r = s.memo && !s.err ? parsePoolMemo(s.memo) : null;
+    if (r) out.push({ ...r, signature: s.signature, at: s.blockTime ?? null });
+  }
+  return out;
 }

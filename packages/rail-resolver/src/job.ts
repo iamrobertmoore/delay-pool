@@ -4,7 +4,7 @@
 
 import type { PmAmmClient } from "@pm-amm/sdk";
 import type { RailSource } from "./darwin.js";
-import { listTrainMarkets, openMarkets, settleDue, sweepPool, type OpenedMarket, type Settlement } from "./pmamm.js";
+import { listTrainMarkets, openMarkets, poolResults, settleDue, sweepPool, type OpenedMarket, type Settlement } from "./pmamm.js";
 import { WHITSTABLE_ROUTES, commuterTrains, seedPriceBps } from "./policy.js";
 import { runDate } from "./market-name.js";
 
@@ -21,7 +21,7 @@ export interface TickOptions {
 export interface TickReport {
   authority: string;
   settled: Settlement[];
-  swept: { market: string; sigs?: string[]; error?: string }[];
+  swept: { market: string; sigs?: string[]; memo?: string; error?: string }[];
   opened: OpenedMarket[];
 }
 
@@ -30,15 +30,21 @@ export async function runTick(client: PmAmmClient, rail: RailSource, o: TickOpti
   let markets = await listTrainMarkets(client, authority);
   const settled = await settleDue(client, rail, markets, { dryRun: o.dryRun });
 
+  // Sweep every settled pool from the last two days that has no result memo yet,
+  // so a failed sweep is retried on the next pass.
   const swept: TickReport["swept"] = [];
-  for (const s of settled) {
-    if (!s.signature) continue;
-    const m = markets.find((x) => x.address.toBase58() === s.market);
-    if (!m) continue;
-    try {
-      swept.push({ market: s.market, sigs: await sweepPool(client, m.address) });
-    } catch (e) {
-      swept.push({ market: s.market, error: String((e as Error).message).slice(0, 200) });
+  if (!o.dryRun) {
+    markets = await listTrainMarkets(client, authority);
+    const done = new Set((await poolResults(client)).map((r) => r.rid));
+    const recent = new Set([0, 1].map((d) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date(Date.now() - d * 86_400_000))));
+    for (const m of markets) {
+      if (!m.account.resolved || done.has(m.spec.rid) || !recent.has(runDate(m.spec.rid))) continue;
+      try {
+        const r = await sweepPool(client, m);
+        swept.push({ market: m.address.toBase58(), sigs: r.sigs, memo: r.memo });
+      } catch (e) {
+        swept.push({ market: m.address.toBase58(), error: String((e as Error).message).slice(0, 200) });
+      }
     }
   }
 

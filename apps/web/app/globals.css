@@ -81,3 +81,11 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .legal { margin-top: 22px; font-size: 11.5px; color: var(--muted); }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+.ledger { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.ledger th { text-align: left; font-weight: 700; color: var(--muted); font-size: 12px; padding: 6px 0; border-bottom: 1px solid var(--rule); }
+.ledger td { padding: 8px 0; border-bottom: 1px solid var(--rule); color: var(--ink); }
+.ledger th:not(:first-child), .ledger td:not(:first-child) { text-align: right; }
+.ledger td.up { color: var(--green); }
+.ledger td.down { color: var(--danger); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
