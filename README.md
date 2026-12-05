@@ -2,17 +2,83 @@
 
 Cover on your train for pennies. If it runs late, you are paid before you leave the platform, with no claim form.
 
-Work in progress for the Solana Perps and Prediction Markets hackathon (December 2026). Devnet only: a demonstration, not a regulated product and not available as a financial service.
+**Live demo:** https://delay-pool.vercel.app (Solana devnet, play money)
 
-## What is here so far
+Delay Pool sells cover on one named train on the Whitstable line in Kent: "the 07:42 Whitstable to Victoria arrives 5 minutes or more late". Each train is its own yes/no market on the pm-AMM. A settlement job reads the train's actual arrival time from National Rail's Darwin feed, to the second, settles the market, and writes the evidence on-chain beside the settlement. Commuters holding cover are paid within minutes of arrival.
 
-- `packages/rail-resolver`: settles a pm-AMM market from National Rail Darwin data. Given a train (Darwin RID), a route and a threshold, it reads the actual arrival time to the second and decides YES (late or cancelled) or NO. Tested against a real Darwin record.
+Devnet demonstration. Not a regulated product and not available as a financial service.
 
-## Run the tests
+## Judge path (2 minutes)
+
+1. Open https://delay-pool.vercel.app on a phone. You get an in-browser wallet with $10 of devnet play money. It needs no SOL: our server pays every network fee.
+2. The board shows today's covered trains with a price each: "20¢ pays $1" means a dollar of cover costs 20 cents. Tap a train, pick an amount, tap **Cover**. The button shows exactly what you get, quoted by simulating the transaction.
+3. Rows that have arrived show the result. Tap one: the panel shows the arrival time and threshold as written on-chain, with a link to the settlement transaction.
+4. Scroll to **The pool** for the other side: what each train's pool put in, got back and its net result, read from on-chain memos.
+5. Prefer your own wallet? "Use Solflare instead" connects Solflare on devnet.
+
+Markets open from the live board up to four hours before departure, for commuter trains (weekday mornings to London, evenings home; daytime at weekends). At night the board may be empty until the first morning trains enter the four-hour window; yesterday's results stay visible.
+
+## Why it is different
+
+| | Delay Repay (train company) | Delay Pool |
+|---|---|---|
+| Pays from | 15 minutes late | 5 minutes late, or cancelled |
+| Paid | weeks later | minutes after arrival |
+| You do | fill in a form with ticket evidence | nothing |
+
+## How it works
+
+- **One market per train.** Created by the job with `end_ts` at the scheduled departure, so trading closes as the train leaves. The market name holds the whole question, for example `WHI 15:27>VIC late 5m+ r202612058086187`. The last part is Darwin's run ID, so the chain alone says what each market is.
+- **The other side is the pool.** The operator seeds each market with liquidity at an opening price. It keeps the cover when trains run on time, pays out when they are late, and earns half of the 2% swap fee as the market creator.
+- **Settlement from real data.** The job fetches the service by run ID, finds the passenger's leg, and applies one rule: YES if the train reaches the destination `threshold` minutes or more after its scheduled arrival, or is cancelled anywhere on the leg; otherwise NO. It calls `resolve_market` with a memo such as `due 13:51:00 arrived 14:08:14 (+17m14s), threshold 5m: YES. Source: National Rail Darwin`.
+- **Payout.** `claim_winnings` must be signed by the holder. The in-browser wallet signs it in the background the moment the app sees the result; Solflare users tap Collect.
+- **No SOL needed.** The server builds each transaction with itself as fee payer and rent payer, signs first, and relays it once the user has signed. It only relays transactions it built.
+
+## The resolver is a reusable pm-AMM oracle adapter
+
+`packages/rail-resolver` has no dependency on this app. Any pm-AMM market whose name follows the train format can be settled by whoever holds its authority key:
+
+```ts
+import { huxleySource, listTrainMarkets, settleDue } from "@delay-pool/rail-resolver";
+const markets = await listTrainMarkets(client, authority);
+const results = await settleDue(client, huxleySource({ baseUrl, apiKey }), markets);
+```
+
+The settlement rule is a pure function (`decide`) tested against real Darwin records, including one from the 12:27 Whitstable to Victoria on 5 December 2026, which arrived 17 minutes 14 seconds late.
+
+## Why Solana: measured costs
+
+| Step | Cost (devnet, measured) | Time |
+|---|---|---|
+| Settle a train | 0.000005 SOL | about 1 s |
+| Buy cover | about 0.00001 SOL net (token-account rent is refunded on payout) | about 1 s |
+| Collect a payout | 0.000005 SOL | about 1 s |
+| Open a train's market | 0.028 SOL, mostly token metadata the pm-AMM program always creates | about 1 s |
+
+Settling and paying are fractions of a cent, so the job settles every covered train on the line. Opening a market costs more, so we open markets only for the trains commuters actually ride.
+
+## Repository
+
+```
+packages/rail-resolver   Darwin client, settlement rule, market naming, pm-AMM job (runTick)
+apps/web                 Next.js board, buy and collect flows, fee-payer relay, job endpoint
+.github/workflows        CI; the scheduled job (every 10 minutes by day)
+```
+
+Run it:
 
 ```
 pnpm install
 pnpm test
+RESOLVER_KEYPAIR_PATH=./devnet-key.json pnpm --dir packages/rail-resolver tick --dry-run
 ```
 
-Rail data: National Rail Enquiries, under the NRE open data licence. Unofficial, not endorsed by National Rail.
+The web app needs `RESOLVER_KEYPAIR` (a devnet key holding a little SOL and mock USDC) and `CRON_SECRET`. Optional: `RPC_URL`, `RAIL_BASE_URL`, `RAIL_API_KEY`.
+
+Uptime: the site runs on Vercel; a GitHub Actions schedule calls the protected job endpoint, with a daily Vercel cron as a fallback. It stays running through judging.
+
+## Data and licence
+
+Train data: National Rail Enquiries Darwin, under the NRE open data licence. Powered by National Rail Enquiries. This is an unofficial demonstration, not endorsed by National Rail. Live data comes from a public Darwin JSON relay during development; the job switches to a Rail Data Marketplace key by setting `RAIL_BASE_URL` and `RAIL_API_KEY`.
+
+Built during the Solana Perps and Prediction Markets hackathon: the first commit is 5 December 2026. Uses the pm-AMM program and SDK (MIT). Code: MIT.
