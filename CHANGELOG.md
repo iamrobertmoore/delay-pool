@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Board holds up under load: one shared chain read per instance, a 10-second edge cache, and the last good board kept on screen if the public devnet RPC rate-limits a refresh.
 - Job keeps a SOL reserve: below 0.06 SOL it stops opening new markets, so trains already covered still settle and pay out.
 - First live settlement: the 15:27 Whitstable to Victoria on 5 December arrived 13m35s late and was settled 59 seconds after arrival; cover paid automatically.
 - Rail resolver: Darwin client, settlement rule (late at threshold, cancelled counts as late), market naming, evidence memo.

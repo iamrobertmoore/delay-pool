@@ -64,8 +64,27 @@ async function liveOf(m: TrainMarket, now: number): Promise<BoardRow["live"]> {
   }
 }
 
+// The public devnet RPC rate-limits bursts. Share one read between concurrent callers,
+// and if a refresh fails, keep serving the last good board for up to STALE_MS.
+const STALE_MS = 10 * 60_000;
+let inflight: Promise<{ at: number; board: Board; markets: TrainMarket[] }> | null = null;
+
 export async function getBoard(force = false): Promise<{ board: Board; markets: TrainMarket[] }> {
   if (!force && memo && Date.now() - memo.at < TTL_MS) return memo;
+  if (!force && inflight) return inflight;
+  const run = readBoard();
+  if (!force) inflight = run;
+  try {
+    return await run;
+  } catch (e) {
+    if (!force && memo && Date.now() - memo.at < STALE_MS) return memo;
+    throw e;
+  } finally {
+    if (inflight === run) inflight = null;
+  }
+}
+
+async function readBoard(): Promise<{ at: number; board: Board; markets: TrainMarket[] }> {
   const { conn, client } = chain();
   const now = Math.floor(Date.now() / 1000);
   const markets = await listTrainMarkets(client, authority());
