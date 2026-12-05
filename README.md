@@ -8,6 +8,8 @@ Delay Pool sells cover on one named train on the Whitstable line in Kent: "the 0
 
 Devnet demonstration. Not a regulated product and not available as a financial service.
 
+**First live payout, 5 December 2026.** The 15:27 Whitstable to Victoria was due at 16:51 and arrived at 17:04:35, 13 minutes 35 seconds late. The job settled its market at 17:05:34 ([settlement](https://explorer.solana.com/tx/bGg2hss6JZwodFKxbyY5xVALKqHJ4jbCSzMBECbcrFrw78AfTonAYx8Mx6EgeVou8fYtdqC9NujGtVG6Pw9K2Se?cluster=devnet)), 59 seconds after arrival. A commuter who paid $1 for cover was paid $4.61. That train's pool put in $50.00 and got back $43.29 ([pool result](https://explorer.solana.com/tx/2G23rajXtQ5sxfzVxZ7MQ6xVmNyudgt4yRHCCbFTpLS5uyeL6VsDk2XLurLBUsdLCzdsj516hVVugbmJP8QZdAcN?cluster=devnet)).
+
 ## Judge path (2 minutes)
 
 1. Open https://delay-pool.vercel.app on a phone. You get an in-browser wallet with $10 of devnet play money. It needs no SOL: our server pays every network fee.
