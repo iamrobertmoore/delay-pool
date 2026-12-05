@@ -4,7 +4,7 @@ import type { Board, PoolLedger as Ledger } from "@/lib/types";
 import { money, shortStation } from "@/lib/format";
 import { STATIONS } from "@/lib/types";
 
-const signed = (n: number) => `${n >= 0 ? "+" : "-"}${money(Math.abs(n))}`;
+const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "-" : ""}${money(Math.abs(n))}`;
 const explorer = (kind: "tx" | "address", id: string) => `https://explorer.solana.com/${kind}/${id}?cluster=devnet`;
 
 /** The other side of every cover: what the pool put in and got back, train by train, read from on-chain memos. */
@@ -24,12 +24,14 @@ export function PoolLedger({ board }: { board: Board | null }) {
         Every train&apos;s cover is paid from a pool. The pool puts up money when a market opens{board && board.stats.openPool > 0 ? ` (${money(board.stats.openPool)} in today's open pools)` : ""}, collects what commuters pay for cover, pays out when a
         train is late, and keeps the rest when it runs on time. These are its results, as written on-chain after each settlement.
       </p>
+      {ledger && ledger.pools > 0 && (
       <dl className="facts">
-        <div><dt>Pools settled</dt><dd>{ledger ? ledger.pools : "--"}</dd></div>
-        <div><dt>Pool result</dt><dd>{ledger ? signed(ledger.net) : "--"}</dd></div>
-        <div><dt>Put in</dt><dd>{ledger ? money(ledger.deposited) : "--"}</dd></div>
-        <div><dt>Return</dt><dd>{ledger ? `${ledger.returnPct >= 0 ? "+" : ""}${ledger.returnPct.toFixed(2)}%` : "--"}</dd></div>
+        <div><dt>Pools settled</dt><dd>{ledger.pools}</dd></div>
+        <div><dt>Pool result</dt><dd>{signed(ledger.net)}</dd></div>
+        <div><dt>Put in</dt><dd>{money(ledger.deposited)}</dd></div>
+        <div><dt>Return</dt><dd>{`${ledger.returnPct > 0 ? "+" : ""}${ledger.returnPct.toFixed(2)}%`}</dd></div>
       </dl>
+      )}
       {ledger && ledger.results.length > 0 && (
         <table className="ledger">
           <caption className="sr">Pool result per train</caption>

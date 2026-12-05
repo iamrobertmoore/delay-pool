@@ -7,7 +7,7 @@
   --panel-2: #1b1a17;
   --rule: #2a2722;
   --amber: #ffb21a;
-  --amber-dim: #8a6414;
+  --amber-dim: #b07f16;
   --green: #7dff6a;
   --ink: #f3efe6;
   --muted: #b4ab98;
@@ -25,6 +25,8 @@ body { color: var(--ink); font: 400 16px/1.45 var(--ui); min-height: 100dvh; -we
 a { color: var(--amber); text-underline-offset: 3px; }
 button { font: inherit; cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .55; }
+.cta.waiting:disabled { opacity: 1; cursor: progress; background: var(--panel-2); color: var(--amber); border: 1px solid var(--amber); }
+.linkish { display: inline; background: none; border: 0; padding: 0; color: var(--amber); text-decoration: underline; text-underline-offset: 3px; }
 ::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-thumb { background: var(--rule); border-radius: 4px; }
 
 .shell { max-width: 440px; margin: 0 auto; padding: 18px 16px 40px; }
@@ -33,7 +35,8 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .wallet { font-size: 14px; color: var(--muted); text-align: right; background: none; border: 0; padding: 0; }
 .wallet b { color: var(--ink); font-variant-numeric: tabular-nums; }
 
-.board { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 12px 4px; box-shadow: 0 12px 32px rgba(0,0,0,.45); }
+/* The display housing: a faint field of unlit dots behind the lit characters. */
+.board { background-color: var(--panel); background-image: radial-gradient(rgba(255,178,26,.045) 1px, transparent 1.4px); background-size: 4px 4px; border: 1px solid var(--rule); border-radius: 10px; padding: 12px 12px 4px; box-shadow: 0 12px 32px rgba(0,0,0,.45); }
 .boardhead { display: flex; justify-content: space-between; align-items: baseline; font: 700 15px/1 var(--led); color: var(--amber); padding-bottom: 10px; }
 .tabs { display: flex; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
 .tabs button { flex: 1; background: transparent; border: 1px solid var(--rule); color: var(--muted); border-radius: 6px; padding: 7px 0; font-size: 13px; font-weight: 700; }
@@ -52,6 +55,15 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .row.on_time .t, .row.on_time .d, .row.on_time .p { color: var(--amber-dim); }
 .row.late { background-image: repeating-linear-gradient(0deg, transparent 0 3px, rgba(125,255,106,.05) 3px 4px); }
 .row.late .t, .row.late .d, .row.late .p { color: var(--green); }
+.row .t, .row .d, .row .p { transition: color .5s cubic-bezier(.16,1,.3,1); }
+.row.late .t, .row.late .d, .row.late .p { text-shadow: 0 0 6px rgba(125,255,106,.35); }
+.row.open .t, .row.open .d, .row.open .p { text-shadow: 0 0 6px rgba(255,178,26,.25); }
+.day { display: block; font: 700 11px/1.2 var(--ui); font-style: normal; color: var(--muted); margin-top: 4px; letter-spacing: .04em; }
+.ticker { overflow: hidden; white-space: nowrap; font: 700 15px/1 var(--led); color: var(--amber); padding: 10px 0; border-top: 1px solid var(--rule); }
+.ticker.late { color: var(--green); }
+.ticker span { display: inline-block; padding-left: 100%; animation: ticker 16s linear infinite; }
+@keyframes ticker { to { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) { .ticker { white-space: normal; } .ticker span { padding-left: 0; animation: none; } }
 .empty { padding: 22px 4px; color: var(--muted); font-size: 14px; }
 .nre { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--muted); padding: 10px 0 8px; border-top: 1px solid var(--rule); }
 .nre a { color: var(--muted); }
@@ -71,14 +83,32 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .ok { margin-top: 10px; font-size: 13px; color: var(--green); }
 
 .how { margin-top: 26px; display: grid; gap: 14px; }
-.how h2 { font: 700 15px/1.2 var(--led); color: var(--amber); letter-spacing: .02em; }
+.how h2 { font: 900 22px/1.15 var(--led); color: var(--amber); letter-spacing: .02em; margin-top: 8px; }
 .how p { color: var(--muted); font-size: 14px; max-width: 62ch; }
 .how p b { color: var(--ink); }
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
 .facts div { background: var(--panel); padding: 10px 12px; }
 .facts dt { font-size: 12px; color: var(--muted); }
 .facts dd { font: 900 20px/1.2 var(--led); color: var(--amber); font-variant-numeric: tabular-nums; }
-.legal { margin-top: 22px; font-size: 11.5px; color: var(--muted); }
+.legal { margin-top: 22px; font-size: 12px; color: var(--muted); }
+.side .legal { margin-top: 10px; padding: 0 2px; }
+
+/* Desktop: the board takes the room, the buy panel sits beside it. */
+@media (min-width: 960px) {
+  .shell { max-width: 1120px; padding: 28px 32px 56px; display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-areas: "top top" "board side" "rest side"; column-gap: 28px; align-items: start; }
+  .top { grid-area: top; margin-bottom: 18px; }
+  .brand { font-size: 28px; }
+  .board { grid-area: board; padding: 18px 20px 6px; }
+  .side { grid-area: side; position: sticky; top: 20px; }
+  .side .panel:first-child { margin-top: 0; }
+  .rest { grid-area: rest; }
+  .boardhead { font-size: 18px; }
+  .row { grid-template-columns: 92px 1fr auto; padding: 16px 8px; margin: 0 -8px; }
+  .t, .p { font-size: 30px; }
+  .d { font-size: 24px; }
+  .d small { font-size: 13.5px; }
+  .p small { font-size: 12px; }
+}
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 

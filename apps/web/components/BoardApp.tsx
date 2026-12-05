@@ -18,6 +18,10 @@ function ukToday(offsetDays = 0) {
 
 interface Quote { tx: string; yesOut: number; amountIn: number; at: number; market: string }
 
+const FEE = 0.02;
+/** "arrived 14:08:14 (+17m14s)" -> 17 */
+const lateMinutes = (memo?: string) => Number(memo?.match(/\(\+(\d+)m/)?.[1] ?? NaN);
+
 export function BoardApp({ initial }: { initial: Board | null }) {
   const [board, setBoard] = useState<Board | null>(initial);
   const [boardErr, setBoardErr] = useState<string | null>(null);
@@ -31,6 +35,8 @@ export function BoardApp({ initial }: { initial: Board | null }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string; sig?: string } | null>(null);
   const [clock, setClock] = useState("");
+  const [funding, setFunding] = useState(false);
+  const [quoteErr, setQuoteErr] = useState<string | null>(null);
   const claiming = useRef(new Set<string>());
 
   // Board, refreshed every 15 s.
@@ -58,7 +64,11 @@ export function BoardApp({ initial }: { initial: Board | null }) {
     const w = burnerWallet();
     setWallet(w);
     setPaid(paidRecords());
-    fetch("/api/starter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: w.publicKey.toBase58() }) }).catch(() => {});
+    setFunding(true);
+    fetch("/api/starter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: w.publicKey.toBase58() }) })
+      .then((r) => r.json())
+      .then((b: { funded?: boolean }) => { if (!b.funded) setFunding(false); })
+      .catch(() => setFunding(false));
   }, []);
 
   const loadMe = useCallback(async () => {
@@ -71,6 +81,15 @@ export function BoardApp({ initial }: { initial: Board | null }) {
     const id = setInterval(loadMe, 15_000);
     return () => clearInterval(id);
   }, [loadMe, board?.generatedAt]);
+
+  // While the play money is on its way, check every 2 s rather than every 15 s.
+  useEffect(() => {
+    if (!funding) return;
+    if (me && me.usdc >= 1) { setFunding(false); return; }
+    const id = setInterval(loadMe, 2_000);
+    const stop = setTimeout(() => setFunding(false), 30_000);
+    return () => { clearInterval(id); clearTimeout(stop); };
+  }, [funding, me, loadMe]);
 
   // Paid automatically: a burner wallet collects settled cover as soon as the app sees it.
   useEffect(() => {
@@ -100,21 +119,39 @@ export function BoardApp({ initial }: { initial: Board | null }) {
   const up = rowsToday.filter((r) => r.from === "WHI");
   const down = rowsToday.filter((r) => r.to === "WHI");
   const activeTab = tab ?? (down.some((r) => r.state === "open") && !up.some((r) => r.state === "open") ? "down" : up.length || !down.length ? "up" : "down");
-  const rows = activeTab === "up" ? up : down;
-  const sel = rowsToday.find((r) => r.market === selected) ?? rows.find((r) => r.state === "open") ?? null;
+  const tabRows = activeTab === "up" ? up : down;
+  // The latest settled train stays pinned at the top of the board, green if it ran
+  // late, even when it is yesterday's or on the other tab.
+  const settled = (board?.rows ?? []).filter((r) => r.state === "late" || r.state === "on_time");
+  const latest = [...settled].reverse().find((r) => r.state === "late") ?? settled[settled.length - 1] ?? null;
+  const pinned = latest && !tabRows.some((r) => r.market === latest.market) ? latest : null;
+  const rows = pinned ? [pinned, ...tabRows] : tabRows;
+  const flipMarket = latest?.state === "late" ? latest.market : null;
+  const sel = (board?.rows ?? []).find((r) => r.market === selected) ?? tabRows.find((r) => r.state === "open") ?? null;
+  const estimate = sel?.state === "open" && sel.price ? (amount * (1 - FEE)) / sel.price : null;
+  const lateMin = latest ? lateMinutes(latest.settlement?.memo) : NaN;
+  const ticker = latest
+    ? `The ${latest.std} ${latest.to === "WHI" ? `from ${shortStation(latest.fromName)}` : `to ${shortStation(latest.toName)}`}${latest.date !== today ? " yesterday" : ""} ${
+        latest.state === "late" ? `arrived ${Number.isFinite(lateMin) ? `${lateMin} min ` : ""}late. Cover paid out.` : "arrived on time. The pool kept the cover."
+      }`
+    : null;
   const position = me?.positions.find((p) => p.market === sel?.market);
 
   // Quote for the selected train and amount: the exact cover, by simulation on the server.
   useEffect(() => {
     setQuote(null);
-    if (!wallet || !sel || sel.state !== "open") return;
+    setQuoteErr(null);
+    if (!wallet || !sel || sel.state !== "open" || !me || me.usdc < amount) return;
     const ctrl = new AbortController();
     const t = setTimeout(async () => {
       try {
         const res = await fetch("/api/buy", { method: "POST", signal: ctrl.signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: wallet.publicKey.toBase58(), market: sel.market, amount }) });
         const body = await res.json();
         if (res.ok) setQuote({ ...body, at: Date.now(), market: sel.market });
-      } catch { /* superseded */ }
+        else setQuoteErr(friendly(body.error ?? "quote unavailable"));
+      } catch (e) {
+        if ((e as Error).name !== "AbortError") setQuoteErr("Could not get a quote. Check your connection.");
+      }
     }, 250);
     return () => { clearTimeout(t); ctrl.abort(); };
   }, [wallet, sel?.market, sel?.state, amount, me?.usdc]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -170,9 +207,9 @@ export function BoardApp({ initial }: { initial: Board | null }) {
     <main className="shell">
       <header className="top">
         <span className="brand">DELAY POOL</span>
-        <button className="wallet" onClick={wallet?.kind === "burner" ? useSolflare : undefined} title={wallet?.publicKey.toBase58()}>
+        <span className="wallet" title={wallet?.publicKey.toBase58()}>
           {wallet?.kind === "solflare" ? "Solflare" : "Wallet"} <b>{me ? money(me.usdc) : "..."}</b>
-        </button>
+        </span>
       </header>
 
       <section className="board" aria-label="Departures with cover prices">
@@ -190,14 +227,29 @@ export function BoardApp({ initial }: { initial: Board | null }) {
           <p className="empty">No trains with cover on this board yet. Markets open up to four hours before departure, for commuter trains.</p>
         )}
         {rows.map((r) => (
-          <Row key={r.market} r={r} active={sel?.market === r.market} onSelect={() => setSelected(r.market)} mine={me?.positions.find((p) => p.market === r.market)?.yes} paid={paid[r.market]} />
+          <Row
+            key={r.market}
+            r={r}
+            day={r.date === today ? undefined : "YDAY"}
+            flip={r.market === flipMarket}
+            active={sel?.market === r.market}
+            onSelect={() => setSelected(r.market)}
+            mine={me?.positions.find((p) => p.market === r.market)?.yes}
+            paid={paid[r.market]}
+          />
         ))}
+        {ticker && (
+          <p className={`ticker ${latest?.state === "late" ? "late" : ""}`}>
+            <span>{ticker}</span>
+          </p>
+        )}
         <div className="nre">
           <a href="https://www.nationalrail.co.uk/" target="_blank" rel="noreferrer">Powered by National Rail Enquiries</a>
           <span>Unofficial, not endorsed by National Rail</span>
         </div>
       </section>
 
+      <aside className="side">
       {sel && (
         <section className="panel" aria-live="polite">
           <h2>
@@ -215,10 +267,21 @@ export function BoardApp({ initial }: { initial: Board | null }) {
                   <button key={a} aria-pressed={amount === a} onClick={() => setAmount(a)}>{money(a)}</button>
                 ))}
               </div>
-              <button className="cta" onClick={buy} disabled={!!busy || !me || me.usdc < amount}>
-                {busy === "buy" ? "Covering..." : quote && quote.market === sel.market ? `Cover for ${money(amount)}, pays ${money(quote.yesOut)}` : `Cover for ${money(amount)}`}
-              </button>
-              {me && me.usdc < amount && <p className="note">Your wallet needs {money(amount)}. New wallets get $10 of devnet play money; it may take a few seconds.</p>}
+              {funding && (!me || me.usdc < amount) ? (
+                <button className="cta waiting" disabled>Adding $10 of play money...</button>
+              ) : (
+                <button className="cta" onClick={buy} disabled={!!busy || !me || me.usdc < amount}>
+                  {busy === "buy"
+                    ? "Covering..."
+                    : quote && quote.market === sel.market
+                      ? `Cover for ${money(amount)}, pays ${money(quote.yesOut)}`
+                      : estimate
+                        ? `Cover for ${money(amount)}, pays about ${money(estimate)}`
+                        : `Cover for ${money(amount)}`}
+                </button>
+              )}
+              {quoteErr && <p className="err">{quoteErr}</p>}
+              {!funding && me && me.usdc < amount && <p className="note">Your wallet has {money(me.usdc)}; pick a smaller amount.</p>}
             </>
           )}
           {sel.state === "closed" && <p>Departed. {sel.live?.status ?? "Waiting for arrival."} Settles from the actual arrival time.</p>}
@@ -250,6 +313,10 @@ export function BoardApp({ initial }: { initial: Board | null }) {
           <p className="note">Delay Repay: from <b>15 min</b>, weeks later, by form. Delay Pool: from <b>{sel.thresholdMin} min</b>, minutes after arrival, nothing to fill in.</p>
         </section>
       )}
+      <p className="legal">Devnet demonstration. Not a regulated product and not available as a financial service.</p>
+      </aside>
+
+      <div className="rest">
 
       {rowsYesterday.length > 0 && (
         <section className="panel">
@@ -269,13 +336,11 @@ export function BoardApp({ initial }: { initial: Board | null }) {
         <p>Each train is its own market on Solana. The price is what a dollar of cover costs: <b>20¢ pays $1</b> if the train reaches London {5} minutes late or more, or is cancelled.</p>
         <p>The other side is a pool. Liquidity providers fund each train and keep the cover when trains run on time. Half of the 2% fee on every purchase goes to the market creator.</p>
         <p>A settlement job reads the actual arrival time from National Rail&apos;s live data, to the second, and settles the market with that evidence written on-chain beside it. Your wallet is paid within minutes of arrival.</p>
-        {board && (
-          <dl className="facts">
-            <div><dt>Trains covered</dt><dd>{board.stats.markets}</dd></div>
-            <div><dt>Settled</dt><dd>{board.stats.settled}</dd></div>
-            <div><dt>Ran late, paid</dt><dd>{board.stats.late}</dd></div>
-            <div><dt>In open pools</dt><dd>{money(board.stats.openPool)}</dd></div>
-          </dl>
+        {board && board.stats.markets > 0 && (
+          <p>
+            So far: <b>{board.stats.markets} trains covered</b>, {board.stats.settled} settled, {board.stats.late} ran late and paid out.
+            {board.stats.openPool > 0 && <> {money(board.stats.openPool)} sits in today&apos;s open pools.</>}
+          </p>
         )}
         <p>Why Solana: settling a train and paying everyone costs a fraction of a cent and takes about a second. Opening a train&apos;s market costs about 0.028 SOL once, so we cover the trains commuters actually ride.</p>
       </section>
@@ -283,17 +348,27 @@ export function BoardApp({ initial }: { initial: Board | null }) {
       <PoolLedger board={board} />
 
       <p className="legal">
-        Devnet demonstration with play money. Not a regulated product and not available as a financial service. Wallet:{" "}
+        Play money on Solana devnet. Your wallet:{" "}
         {wallet ? `${wallet.publicKey.toBase58().slice(0, 4)}...${wallet.publicKey.toBase58().slice(-4)}` : "..."}
-        {wallet?.kind === "burner" && <> · <button className="wallet" style={{ display: "inline", textDecoration: "underline" }} onClick={useSolflare}>Use Solflare instead</button></>}
+        {wallet?.kind === "burner" && <> · <button className="linkish" onClick={useSolflare} disabled={busy === "connect"}>Use Solflare instead</button></>}
       </p>
+      </div>
     </main>
   );
 }
 
-function Row({ r, active, onSelect, mine, paid }: { r: BoardRow; active: boolean; onSelect: () => void; mine?: number; paid?: PaidRecord }) {
+function Row({ r, day, flip, active, onSelect, mine, paid }: { r: BoardRow; day?: string; flip?: boolean; active: boolean; onSelect: () => void; mine?: number; paid?: PaidRecord }) {
   const dest = shortStation(r.to === "WHI" ? r.fromName : r.toName);
   const label = r.to === "WHI" ? `from ${dest}` : dest;
+  // On load the latest late train replays its settlement: amber "due" row, then the
+  // price line re-types to PAID as the row turns green.
+  const [replay, setReplay] = useState(!!flip);
+  useEffect(() => {
+    if (!flip) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setReplay(false); return; }
+    const t = setTimeout(() => setReplay(false), 1400);
+    return () => clearTimeout(t);
+  }, [flip]);
   let price = "--", sub = "closed";
   if (r.state === "open" && r.price != null) { price = cents(r.price); sub = "pays $1"; }
   if (r.state === "late") { price = "PAID"; sub = paid ? `you ${money(paid.amount)}` : "late"; }
@@ -303,17 +378,18 @@ function Row({ r, active, onSelect, mine, paid }: { r: BoardRow; active: boolean
       ? r.settlement?.memo.match(/arrived (\d\d:\d\d)/)?.[1]
         ? `Arrived ${r.settlement!.memo.match(/arrived (\d\d:\d\d)/)![1]}, ${r.state === "late" ? "late" : "on time"}`
         : r.state === "late" ? "Late or cancelled" : "On time"
-      : r.state === "closed" ? r.live?.status ?? "Departed" : `Late ${r.thresholdMin} min or more?`;
+      : r.state === "closed" ? r.live?.status ?? "Departed" : r.live?.status ?? `Cover if ${r.thresholdMin}+ min late`;
+  const state = replay ? "open" : r.state;
   return (
-    <button className={`row ${r.state}`} aria-pressed={active} onClick={onSelect}>
-      <span className="t">{r.std}</span>
+    <button className={`row ${state}`} aria-pressed={active} onClick={onSelect}>
+      <span className="t">{r.std}{day && <i className="day">{day}</i>}</span>
       <span className="d">
         {label}
         <small className={mine ? "mine" : undefined}>{mine && r.state !== "late" ? `Your cover pays ${money(mine)}` : status}</small>
       </span>
       <span className="p">
-        <LedText text={price} />
-        <small>{sub}</small>
+        <LedText text={replay ? "DUE" : price} />
+        <small>{replay ? "arriving" : sub}</small>
       </span>
     </button>
   );
