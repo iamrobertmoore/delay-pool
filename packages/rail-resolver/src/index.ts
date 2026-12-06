@@ -6,3 +6,4 @@ export * from "./pmamm.js";
 export * from "./policy.js";
 export * from "./job.js";
 export * from "./memo.js";
+export * from "./rpc.js";

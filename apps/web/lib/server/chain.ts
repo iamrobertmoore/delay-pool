@@ -2,7 +2,7 @@ import "server-only";
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import { AnchorProvider, Wallet } from "@anchor-lang/core";
 import { PmAmmClient } from "@pm-amm/sdk";
-import { DEVNET_MOCK_USDC, PM_AMM_PROGRAM_ID, huxleySource, type RailSource } from "@delay-pool/rail-resolver";
+import { DEVNET_MOCK_USDC, PM_AMM_PROGRAM_ID, failoverFetch, huxleySource, rpcEndpoints, type RailSource } from "@delay-pool/rail-resolver";
 
 let cached: { conn: Connection; key: Keypair; client: PmAmmClient; rail: RailSource } | null = null;
 
@@ -15,7 +15,13 @@ function loadKey(): Keypair {
 /** The resolver key is the market authority, the pool's liquidity provider and the fee payer for users. */
 export function chain() {
   if (cached) return cached;
-  const conn = new Connection(process.env.RPC_URL ?? "https://api.devnet.solana.com", "confirmed");
+  // RPC_URL may list several endpoints, comma-separated; requests fail over between them.
+  const endpoints = rpcEndpoints(process.env.RPC_URL);
+  const conn = new Connection(endpoints[0]!, {
+    commitment: "confirmed",
+    fetch: failoverFetch(endpoints) as unknown as typeof fetch,
+    disableRetryOnRateLimit: true,
+  });
   const key = loadKey();
   const client = PmAmmClient.fromProvider(new AnchorProvider(conn, new Wallet(key), { commitment: "confirmed" }), PM_AMM_PROGRAM_ID, DEVNET_MOCK_USDC);
   const rail = huxleySource({
