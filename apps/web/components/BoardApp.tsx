@@ -376,7 +376,7 @@ export function BoardApp({ initial }: { initial: Board | null }) {
               daytime at weekends.
             </p>
           )}
-          <p className="note">Delay Repay: from <b>15 min</b>, weeks later, by form. Delay Pool: from <b>{sel.thresholdMin} min</b>, minutes after arrival, nothing to fill in.</p>
+          <p className="note">Delay Repay: from <b>15 min</b>, by claim form with ticket evidence. Delay Pool: from <b>{sel.thresholdMin} min</b>, minutes after arrival, nothing to fill in.</p>
         </section>
       )}
       <p className="legal">Devnet demonstration. Not a regulated product and not available as a financial service.</p>
