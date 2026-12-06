@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: "Cover on your train for pennies. If it runs late, you are paid before you leave the platform, with no claim form. Devnet demonstration.",
 };
 
-export const viewport: Viewport = { themeColor: "#0a0a09", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#ffd200", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
