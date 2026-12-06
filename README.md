@@ -14,12 +14,12 @@ Devnet demonstration. Not a regulated product and not available as a financial s
 
 ## Judge path (2 minutes)
 
-1. Open https://delay-pool.vercel.app on a phone. You get an in-browser wallet with $10 of devnet play money. It needs no SOL: our server pays every network fee.
+1. Open https://delay-pool.vercel.app on a phone. You get an in-browser wallet with $10 of devnet play money. It needs no SOL: my server pays every network fee.
 2. The board shows today's covered trains with a price each: "35¢ pays $1" means a dollar of cover costs 35 cents. Each new train opens near the rate trains in its direction have run late on the board (shrunk towards 30% while the record is short, kept between 15% and 60%), and buyers move it from there. The slip shows both the record and the price the train opened at. Cover closes at departure, or earlier once live data forecasts a delay. Tap a train, pick an amount, tap **Cover**. The button shows exactly what you get, quoted by simulating the transaction.
 3. Rows that have arrived show the result. Tap one: the panel shows the arrival time and threshold as written on-chain, with a link to the settlement transaction.
 4. Scroll to **The pool** for the other side: what each train's pool put in, got back and its net result, read from on-chain memos.
 5. Prefer your own wallet? "Use Solflare instead" connects Solflare on devnet.
-6. Or cover a train from a Blink: the Solana Action at `solana-action:https://delay-pool.vercel.app/api/actions/cover` offers the next open train with $1, $2 and $5 buttons. A wallet with no play money gets its stake in the same transaction, and our key pays the fee, so a brand-new devnet wallet can cover a train in one signature (`apps/web/scripts/action-smoke.mjs` does exactly that against the live site).
+6. Or cover a train from a Blink: the Solana Action at `solana-action:https://delay-pool.vercel.app/api/actions/cover` offers the next open train with $1, $2 and $5 buttons. A wallet with no play money gets its stake in the same transaction, and my key pays the fee, so a brand-new devnet wallet can cover a train in one signature (`apps/web/scripts/action-smoke.mjs` does exactly that against the live site).
 
 Markets open from the live board up to four hours before departure, one train each way per hour in commuter time (weekdays 05:30 to 10:00 to London and 16:00 to 21:00 home; 08:00 to 20:00 at weekends). At night the board may be empty until the first morning trains enter the four-hour window; yesterday's results stay visible.
 
@@ -44,7 +44,7 @@ Delay Pool is a top-up, not a replacement: Delay Repay pays nothing for the 5 to
 
 ## Why a pm-AMM, not a fixed premium
 
-A fixed premium has to be right before anyone buys. A train's chance of running late changes through the day: an incoming service running behind, a signal failure up the line, a wet Monday. The pm-AMM lets the price move with buying, and it is built for outcomes that expire: in its design (the pm-AMM paper by Moallemi and Robinson, 2024), liquidity shrinks with the square root of the time left, so the pool's expected loss to better-informed buyers stays even right up to departure instead of piling up in the last minutes, when people on the platform know most. Each market closes at departure, which is exactly that fixed-expiry shape. We seed the opening price from the late rate we have measured; buyers move it from there.
+A fixed premium has to be right before anyone buys. A train's chance of running late changes through the day: an incoming service running behind, a signal failure up the line, a wet Monday. The pm-AMM lets the price move with buying, and it is built for outcomes that expire: in its design (the pm-AMM paper by Moallemi and Robinson, 2024), liquidity shrinks with the square root of the time left, so the pool's expected loss to better-informed buyers stays even right up to departure instead of piling up in the last minutes, when people on the platform know most. Each market closes at departure, which is exactly that fixed-expiry shape. I seed the opening price from the late rate measured so far; buyers move it from there.
 
 ## Trust model and limits
 
@@ -74,7 +74,7 @@ The settlement rule is a pure function (`decide`) tested against real Darwin rec
 | Collect a payout | 0.000005 SOL | about 1 s |
 | Open a train's market | 0.028 SOL, mostly token metadata the pm-AMM program always creates | about 1 s |
 
-Settling and paying are fractions of a cent, so the job settles every covered train on the line. Opening a market costs more, so we open markets only for the trains commuters actually ride.
+Settling and paying are fractions of a cent, so the job settles every covered train on the line. Opening a market costs more, so I open markets only for the trains commuters actually ride.
 
 ## Repository
 
