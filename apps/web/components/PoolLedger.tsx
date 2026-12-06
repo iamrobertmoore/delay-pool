@@ -24,14 +24,6 @@ export function PoolLedger({ board }: { board: Board | null }) {
         Every train&apos;s cover is paid from a pool. The pool puts up money when a market opens{board && board.stats.openPool > 0 ? ` (${money(board.stats.openPool)} in today's open pools)` : ""}, collects what commuters pay for cover, pays out when a
         train is late, and keeps the rest when it runs on time. These are its results, as written on-chain after each settlement.
       </p>
-      {ledger && ledger.pools > 0 && (
-      <dl className="facts">
-        <div><dt>Pools settled</dt><dd>{ledger.pools}</dd></div>
-        <div><dt>Pool result</dt><dd className={ledger.net < 0 ? "down" : undefined}>{signed(ledger.net)}</dd></div>
-        <div><dt>Put in</dt><dd>{money(ledger.deposited)}</dd></div>
-        <div><dt>Return</dt><dd className={ledger.returnPct < 0 ? "down" : undefined}>{`${ledger.returnPct > 0 ? "+" : ""}${ledger.returnPct.toFixed(2)}%`}</dd></div>
-      </dl>
-      )}
       {ledger && ledger.results.length > 0 && (
         <table className="ledger">
           <caption className="sr">Pool result per train</caption>
@@ -48,10 +40,21 @@ export function PoolLedger({ board }: { board: Board | null }) {
                 </td>
                 <td>{money(r.deposited)}</td>
                 <td>{money(r.returned)}</td>
-                <td className={r.net >= 0 ? "up" : "down"}>{signed(r.net)}</td>
+                <td>{signed(r.net)}</td>
               </tr>
             ))}
           </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">All {ledger.pools} trains</th>
+              <td>{money(ledger.deposited)}</td>
+              <td>{money(ledger.deposited + ledger.net)}</td>
+              <td>
+                {signed(ledger.net)}
+                <small>{`${ledger.returnPct > 0 ? "+" : ""}${ledger.returnPct.toFixed(2)}%`}</small>
+              </td>
+            </tr>
+          </tfoot>
         </table>
       )}
       {ledger && ledger.results.length === 0 && <p>No pool has settled yet: the first results land minutes after today&apos;s first covered train arrives.</p>}

@@ -1,3 +1,5 @@
+export interface LateRecord { late: number; n: number }
+
 export type RowState = "open" | "closed" | "late" | "on_time";
 
 export interface BoardRow {
@@ -30,13 +32,20 @@ export interface BoardRow {
   };
   /** Settlement, once written on-chain. */
   settlement?: { signature: string; memo: string; at: number | null };
+  /**
+   * Whether anyone held cover when it settled, from the pool's own result memo:
+   * a pool that got back exactly what it put in sold no cover. Unset until the pool is swept.
+   */
+  cover?: "held" | "none";
+  /** Sales stopped before departure because live data already forecasts a delay or cancellation. */
+  suspended?: boolean;
 }
 
 export interface Board {
   generatedAt: number;
   authority: string;
   rows: BoardRow[];
-  stats: { markets: number; settled: number; late: number; openPool: number };
+  stats: { markets: number; settled: number; late: number; paid: number; openPool: number; record: { up: LateRecord; down: LateRecord } };
 }
 
 export interface Position {

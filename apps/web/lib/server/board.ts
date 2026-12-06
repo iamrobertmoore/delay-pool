@@ -1,11 +1,13 @@
 import "server-only";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { i80f48ToNumber, priceFromReserves } from "@pm-amm/sdk/math";
-import { decide, isSet, londonToUnix, recentTrainMarkets, runDate, settlementKey, type AuthorityLog, type TrainMarket } from "@delay-pool/rail-resolver";
+import { decide, isSet, lateRecords, londonToUnix, recentTrainMarkets, runDate, settlementKey, type AuthorityLog, type TrainMarket } from "@delay-pool/rail-resolver";
 import { authority, chain } from "./chain";
 import { STATIONS, type Board, type BoardRow } from "../types";
 
 const TTL_MS = 20_000;
+/** Forecast delay, in minutes, at which cover stops being sold before departure. */
+export const SUSPEND_MIN = 2;
 let memo: { at: number; board: Board; markets: TrainMarket[] } | null = null;
 const settlementCache = new Map<string, BoardRow["settlement"]>();
 
@@ -99,6 +101,12 @@ async function readBoard(): Promise<{ at: number; board: Board; markets: TrainMa
   const yest = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date(Date.now() - 86_400_000));
   const recent = markets.filter((m) => [today, yest].includes(runDate(m.spec.rid)));
 
+  // Pool results keyed by train; a pool whose result is exactly zero sold no cover.
+  const poolNet = new Map((log?.pools ?? []).map((p) => [settlementKey(p.from, p.to, p.rid), p.net]));
+  const coverOf = (m: TrainMarket): BoardRow["cover"] => {
+    const net = poolNet.get(settlementKey(m.spec.from, m.spec.to, m.spec.rid));
+    return net === undefined ? undefined : Math.abs(net) >= 0.005 ? "held" : "none";
+  };
   const vaults = recent.map((m) => client.marketVault(m.address));
   const vaultInfos = vaults.length ? await conn.getMultipleParsedAccounts(vaults) : { value: [] };
 
@@ -107,7 +115,11 @@ async function readBoard(): Promise<{ at: number; board: Board; markets: TrainMa
       const resolved = m.account.resolved;
       const yesWon = resolved && m.account.winningSide === 1;
       const closed = m.account.endTs.toNumber() <= now;
-      const state: BoardRow["state"] = resolved ? (yesWon ? "late" : "on_time") : closed ? "closed" : "open";
+      const live = resolved ? undefined : await liveOf(m, now);
+      // Nobody can buy cover on a delay that is already forecast: once live data shows
+      // the train running SUSPEND_MIN or more late, or cancelled, the train closes early.
+      const suspended = !resolved && !closed && !!live && (!!live.cancelled || (live.delayMin ?? 0) >= SUSPEND_MIN);
+      const state: BoardRow["state"] = resolved ? (yesWon ? "late" : "on_time") : closed || suspended ? "closed" : "open";
       const info = vaultInfos.value[i] as { data?: { parsed?: { info?: { tokenAmount?: { uiAmount?: number } } } } } | null;
       return {
         market: m.address.toBase58(),
@@ -123,8 +135,10 @@ async function readBoard(): Promise<{ at: number; board: Board; markets: TrainMa
         state,
         price: priceOf(m, now),
         pool: info?.data?.parsed?.info?.tokenAmount?.uiAmount ?? 0,
-        live: resolved ? undefined : await liveOf(m, now),
+        live,
+        suspended: suspended || undefined,
         settlement: resolved ? await settlementOf(m, log) : undefined,
+        cover: resolved ? coverOf(m) : undefined,
       };
     }),
   );
@@ -137,7 +151,9 @@ async function readBoard(): Promise<{ at: number; board: Board; markets: TrainMa
       markets: markets.length,
       settled: markets.filter((m) => m.account.resolved).length,
       late: markets.filter((m) => m.account.resolved && m.account.winningSide === 1).length,
+      paid: markets.filter((m) => m.account.resolved && m.account.winningSide === 1 && coverOf(m) === "held").length,
       openPool: rows.filter((r) => r.state === "open").reduce((s, r) => s + r.pool, 0),
+      record: lateRecords(log?.settlements.values() ?? []),
     },
   };
   memo = { at: Date.now(), board, markets };

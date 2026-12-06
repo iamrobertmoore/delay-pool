@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Review round 1 fixes: LATE: PAID is stamped only where someone held cover, read from the pool's own result memo; trains where nobody bought say so. Cover closes early once live data forecasts a delay of 2 minutes or more, on the board and in the buy endpoint. Opening prices come from the measured late rate per direction instead of a placeholder, and the slip shows that record. README gains a trust model, why a pm-AMM, and test-wallet wording (34/34 tests).
+- Design pass: deeper stamp red for contrast, stamp overhangs its row with a rubber-stamp ink texture, pool totals move into the ledger's footer, red kept for the stamp and errors only.
 - Design B, the departures poster: signal yellow, black ink, Archivo throughout; a train that ran late gets a red LATE: PAID stamp over its price, and on load the latest one lands its stamp. Earlier settled trains fold away, a buy bar follows the thumb on phones, yesterday's trains read as a list, and the pool ledger is cached at the edge (32/32 tests).
 - Cover spreads across the day: one train each way per departure hour, weekday windows widened to 05:30 to 10:00 and 16:00 to 21:00, up to 20 markets a day (32/32 tests).
 - Market register: every market is announced in a memo the operator signs, so the board and the job list markets with one signature scan instead of the program scan public RPCs throttle. Settlement evidence and pool results come from the same scan. `pnpm register` backfills (29/29 tests).

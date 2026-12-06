@@ -5,7 +5,7 @@
 import type { PmAmmClient } from "@pm-amm/sdk";
 import type { RailSource } from "./darwin.js";
 import { openMarkets, recentTrainMarkets, settleDue, sweepPool, type OpenedMarket, type Settlement } from "./pmamm.js";
-import { WHITSTABLE_ROUTES, commuterTrains, seedPriceBps } from "./policy.js";
+import { WHITSTABLE_ROUTES, commuterTrains, lateRecords, seedPriceBps } from "./policy.js";
 import { runDate } from "./market-name.js";
 
 export interface TickOptions {
@@ -63,15 +63,18 @@ export async function runTick(client: PmAmmClient, rail: RailSource, o: TickOpti
   const sol = (await client.connection.getBalance(authority, "confirmed")) / 1e9;
   const heldForReserve = sol < (o.reserveSol ?? 0.06);
   if (o.open !== false && !heldForReserve) {
-    markets = (await recentTrainMarkets(client, authority, since)).markets;
+    const now = await recentTrainMarkets(client, authority, 0);
+    markets = now.markets;
+    // Price each new train from how often trains in its direction have actually run late.
+    const records = lateRecords(now.log?.settlements.values() ?? []);
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date());
     const openedToday = markets.filter((m) => runDate(m.spec.rid) === today).length;
-    const room = Math.max(0, (o.maxPerDay ?? 10) - openedToday);
+    const room = Math.max(0, (o.maxPerDay ?? 20) - openedToday);
     opened = await openMarkets(client, rail, markets, {
       routes: WHITSTABLE_ROUTES,
       thresholdMin: o.thresholdMin ?? 5,
       liquidity: o.liquidity ?? 50,
-      seedBps: seedPriceBps,
+      seedBps: (route) => seedPriceBps(route.from === "WHI" ? records.up : records.down),
       include: o.allTrains ? undefined : commuterTrains,
       maxNew: Math.min(o.maxNew ?? 3, room),
       perHour: o.perHour ?? 1,

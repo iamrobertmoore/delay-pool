@@ -32,13 +32,38 @@ export function commuterTrains(route: Route, stdLocal: string): boolean {
   return between(minutes, "08:00", "20:00");
 }
 
+/** How often trains in one direction have run late, from our own settlements. */
+export interface LateRecord {
+  late: number;
+  n: number;
+}
+
+/** Prior for the opening price: 3 late in 10, so a route with no history opens at 30%. */
+const PRIOR_LATE = 3;
+const PRIOR_N = 10;
+
 /**
- * Opening YES price in basis points. Placeholder line averages until the Historical
- * Service Performance feed gives per-train rates; the market moves it from there.
+ * Late record per direction, read from the settlement memos the job writes on-chain
+ * (`DelayPool WHI>VIC rid ...: ... YES` means late or cancelled). "up" is to London.
  */
-export function seedPriceBps(route: Route, stdLocal: string): number {
-  const { dow, minutes } = londonParts(stdLocal);
-  const peak = isWeekday(dow) && (between(minutes, "06:30", "09:00") || between(minutes, "17:00", "19:00"));
-  void route;
-  return peak ? 3000 : 2000;
+export function lateRecords(settlements: Iterable<{ memo: string }>): { up: LateRecord; down: LateRecord } {
+  const out = { up: { late: 0, n: 0 }, down: { late: 0, n: 0 } };
+  for (const { memo } of settlements) {
+    const m = /^DelayPool ([A-Z]{3})>([A-Z]{3}) rid \d{15}: .*: (YES|NO)\b/.exec(memo);
+    if (!m) continue;
+    const rec = m[1] === "WHI" ? out.up : out.down;
+    rec.n += 1;
+    if (m[3] === "YES") rec.late += 1;
+  }
+  return out;
+}
+
+/**
+ * Opening YES price in basis points: the observed late rate in that direction, shrunk
+ * towards the prior while there are few settlements, kept between 15% and 60%. The
+ * market moves it from there as people buy.
+ */
+export function seedPriceBps(rec: LateRecord): number {
+  const p = (rec.late + PRIOR_LATE) / (rec.n + PRIOR_N);
+  return Math.round(Math.min(0.6, Math.max(0.15, p)) * 10_000);
 }
