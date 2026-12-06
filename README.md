@@ -1,5 +1,7 @@
 # Delay Pool
 
+![A yellow departures board with a price beside each train; yesterday's 16:20 from St Pancras carries a red LATE: PAID stamp, and picking a train and an amount shows what the cover pays](docs/demo.gif)
+
 Cover on your train for pennies. If it runs 5 minutes late, you are paid minutes after it arrives, with no claim form.
 
 **Live demo:** https://delay-pool.vercel.app (Solana devnet, play money)
