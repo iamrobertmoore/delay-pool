@@ -1,22 +1,42 @@
 name: settle-and-open
 # Runs the Delay Pool job on the live site: settle trains that have arrived,
 # then open markets for the next commuter trains. Idempotent.
+#
+# GitHub fires schedules late and sometimes hours apart, so on a public repository
+# (where Actions minutes are free) each run keeps calling the job every 10 minutes
+# for almost six hours, and the next scheduled run takes over. On a private
+# repository each run calls the job once.
 on:
   schedule:
     - cron: "*/10 5-21 * * *"
     - cron: "*/30 0-4,22-23 * * *"
   workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Keep calling the job for this many minutes (0 = once)"
+        required: false
+        default: ""
+concurrency:
+  group: settle-and-open
+  cancel-in-progress: false
 jobs:
   tick:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 355
     steps:
       - name: Run the job
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           SITE: ${{ vars.SITE_URL || 'https://delay-pool.vercel.app' }}
+          MINUTES: ${{ inputs.minutes != '' && inputs.minutes || (github.event.repository.private && '0' || '340') }}
         run: |
           if [ -z "$CRON_SECRET" ]; then echo "::notice::CRON_SECRET not set; skipping"; exit 0; fi
-          code=$(curl -s -o out.json -w "%{http_code}" -m 120 -H "Authorization: Bearer $CRON_SECRET" "$SITE/api/cron/tick")
-          python3 -c "import json;d=json.load(open('out.json'));print(json.dumps({k:d.get(k) for k in ['settled','swept','sol','heldForReserve','error']},indent=1)[:4000]);print('opened',[o.get('market') for o in d.get('opened',[]) if o.get('market')])" || cat out.json
+          end=$(( $(date +%s) + MINUTES * 60 ))
+          while :; do
+            code=$(curl -s -o out.json -w "%{http_code}" -m 120 -H "Authorization: Bearer $CRON_SECRET" "$SITE/api/cron/tick" || echo 000)
+            echo "== $(date -u +%FT%TZ) HTTP $code"
+            python3 -c "import json;d=json.load(open('out.json'));print(json.dumps({k:d.get(k) for k in ['settled','swept','sol','heldForReserve','error']})[:4000]);print('opened',[o.get('market') for o in d.get('opened',[]) if o.get('market')])" || head -c 400 out.json
+            [ $(date +%s) -ge $end ] && break
+            sleep 600
+          done
           test "$code" = "200"
