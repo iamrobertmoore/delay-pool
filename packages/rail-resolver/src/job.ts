@@ -4,7 +4,7 @@
 
 import type { PmAmmClient } from "@pm-amm/sdk";
 import type { RailSource } from "./darwin.js";
-import { listTrainMarkets, openMarkets, poolResults, settleDue, sweepPool, type OpenedMarket, type Settlement } from "./pmamm.js";
+import { openMarkets, recentTrainMarkets, settleDue, sweepPool, type OpenedMarket, type Settlement } from "./pmamm.js";
 import { WHITSTABLE_ROUTES, commuterTrains, seedPriceBps } from "./policy.js";
 import { runDate } from "./market-name.js";
 
@@ -32,15 +32,18 @@ export interface TickReport {
 
 export async function runTick(client: PmAmmClient, rail: RailSource, o: TickOptions = {}): Promise<TickReport> {
   const authority = client.walletPubkey();
-  let markets = await listTrainMarkets(client, authority);
+  // Markets from the last three days are all the job ever acts on.
+  const since = Math.floor(Date.now() / 1000) - 3 * 86_400;
+  let { markets } = await recentTrainMarkets(client, authority, since);
   const settled = await settleDue(client, rail, markets, { dryRun: o.dryRun });
 
   // Sweep every settled pool from the last two days that has no result memo yet,
   // so a failed sweep is retried on the next pass.
   const swept: TickReport["swept"] = [];
   if (!o.dryRun) {
-    markets = await listTrainMarkets(client, authority);
-    const done = new Set((await poolResults(client)).map((r) => r.rid));
+    const fresh = await recentTrainMarkets(client, authority, since);
+    markets = fresh.markets;
+    const done = new Set((fresh.log?.pools ?? []).map((r) => r.rid));
     const recent = new Set([0, 1].map((d) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date(Date.now() - d * 86_400_000))));
     for (const m of markets) {
       if (!m.account.resolved || done.has(m.spec.rid) || !recent.has(runDate(m.spec.rid))) continue;
@@ -59,7 +62,7 @@ export async function runTick(client: PmAmmClient, rail: RailSource, o: TickOpti
   const sol = (await client.connection.getBalance(authority, "confirmed")) / 1e9;
   const heldForReserve = sol < (o.reserveSol ?? 0.06);
   if (o.open !== false && !heldForReserve) {
-    markets = await listTrainMarkets(client, authority);
+    markets = (await recentTrainMarkets(client, authority, since)).markets;
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date());
     const openedToday = markets.filter((m) => runDate(m.spec.rid) === today).length;
     const room = Math.max(0, (o.maxPerDay ?? 10) - openedToday);

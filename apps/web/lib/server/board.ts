@@ -1,7 +1,7 @@
 import "server-only";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { i80f48ToNumber, priceFromReserves } from "@pm-amm/sdk/math";
-import { decide, isSet, listTrainMarkets, londonToUnix, runDate, type TrainMarket } from "@delay-pool/rail-resolver";
+import { decide, isSet, londonToUnix, recentTrainMarkets, runDate, settlementKey, type AuthorityLog, type TrainMarket } from "@delay-pool/rail-resolver";
 import { authority, chain } from "./chain";
 import { STATIONS, type Board, type BoardRow } from "../types";
 
@@ -23,9 +23,15 @@ export function priceOf(m: TrainMarket, nowUnix: number): number | null {
   return priceFromReserves(i80f48ToNumber(m.account.reserveYes), i80f48ToNumber(m.account.reserveNo), lEff);
 }
 
-async function settlementOf(m: TrainMarket): Promise<BoardRow["settlement"]> {
+async function settlementOf(m: TrainMarket, log: AuthorityLog | null): Promise<BoardRow["settlement"]> {
   const key = m.address.toBase58();
   if (settlementCache.has(key)) return settlementCache.get(key);
+  // Usually already in the authority scan; only look the market up on its own if not.
+  const known = log?.settlements.get(settlementKey(m.spec.from, m.spec.to, m.spec.rid));
+  if (known) {
+    settlementCache.set(key, known);
+    return known;
+  }
   const sigs = await chain().conn.getSignaturesForAddress(m.address, { limit: 20 });
   const hit = sigs.find((s) => s.memo && s.memo.includes("DelayPool") && !s.err);
   if (!hit) return undefined;
@@ -87,7 +93,7 @@ export async function getBoard(force = false): Promise<{ board: Board; markets: 
 async function readBoard(): Promise<{ at: number; board: Board; markets: TrainMarket[] }> {
   const { conn, client } = chain();
   const now = Math.floor(Date.now() / 1000);
-  const markets = await listTrainMarkets(client, authority());
+  const { markets, log } = await recentTrainMarkets(client, authority(), 0);
   // Today and yesterday only, UK date.
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date());
   const yest = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date(Date.now() - 86_400_000));
@@ -118,7 +124,7 @@ async function readBoard(): Promise<{ at: number; board: Board; markets: TrainMa
         price: priceOf(m, now),
         pool: info?.data?.parsed?.info?.tokenAmount?.uiAmount ?? 0,
         live: resolved ? undefined : await liveOf(m, now),
-        settlement: resolved ? await settlementOf(m) : undefined,
+        settlement: resolved ? await settlementOf(m, log) : undefined,
       };
     }),
   );

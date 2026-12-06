@@ -12,7 +12,8 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "tick": "tsx bin/tick.ts"
+    "tick": "tsx bin/tick.ts",
+    "register": "tsx bin/register.ts"
   },
   "dependencies": {
     "@anchor-lang/core": "1.2.2",

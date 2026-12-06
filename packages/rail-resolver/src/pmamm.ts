@@ -49,6 +49,116 @@ export async function listTrainMarkets(client: PmAmmClient, authority: PublicKey
   return out.sort((a, b) => a.account.endTs.toNumber() - b.account.endTs.toNumber());
 }
 
+// ---------------------------------------------------------------------------
+// The market register. Listing markets by program scan (getProgramAccounts) is the
+// call public RPCs throttle hardest, so every market is also announced in a memo the
+// authority signs ("DelayPool market <address> <name>"). One signature scan of the
+// authority then gives the markets, their settlement evidence and pool results.
+
+const B58 = "[1-9A-HJ-NP-Za-km-z]{32,44}";
+const MARKET_RE = new RegExp(`\\bmarket (${B58})`, "g");
+const SETTLE_RE = /^DelayPool ([A-Z]{3})>([A-Z]{3}) rid (\d{15}):/;
+
+export interface MemoEntry {
+  signature: string;
+  memo: string;
+  at: number | null;
+}
+
+export interface AuthorityLog {
+  /** Market addresses announced or swept, newest first. */
+  markets: string[];
+  /** Settlement evidence, keyed by `settlementKey`. */
+  settlements: Map<string, MemoEntry>;
+  pools: PoolResult[];
+}
+
+export const settlementKey = (from: string, to: string, rid: string) => `${from}>${to} ${rid}`;
+
+interface SigLike {
+  signature: string;
+  memo: string | null;
+  err: unknown;
+  blockTime?: number | null;
+}
+
+/** Split a transaction's memo field ("[n] text; [n] text") into its memos. */
+export function splitMemos(field: string): string[] {
+  return field.split(/;\s(?=\[\d+\]\s)/).map((m) => m.replace(/^\[\d+\]\s*/, "").trim()).filter(Boolean);
+}
+
+/** Read the register, settlement evidence and pool results out of the authority's signatures. */
+export function readAuthorityLog(sigs: SigLike[]): AuthorityLog {
+  const seen = new Set<string>();
+  const markets: string[] = [];
+  const settlements = new Map<string, MemoEntry>();
+  const pools: PoolResult[] = [];
+  for (const s of sigs) {
+    if (!s.memo || s.err) continue;
+    for (const memo of splitMemos(s.memo)) {
+      for (const m of memo.matchAll(MARKET_RE)) {
+        if (!seen.has(m[1]!)) (seen.add(m[1]!), markets.push(m[1]!));
+      }
+      const st = SETTLE_RE.exec(memo);
+      if (st) {
+        const key = settlementKey(st[1]!, st[2]!, st[3]!);
+        if (!settlements.has(key)) settlements.set(key, { signature: s.signature, memo, at: s.blockTime ?? null });
+      }
+      const pool = parsePoolMemo(memo);
+      if (pool) pools.push({ ...pool, signature: s.signature, at: s.blockTime ?? null });
+    }
+  }
+  return { markets, settlements, pools };
+}
+
+/** Scan the authority's signatures back to `sinceUnix` (at most `maxPages` of 1000). */
+export async function scanAuthority(conn: PmAmmClient["connection"], authority: PublicKey, sinceUnix: number, maxPages = 5): Promise<AuthorityLog> {
+  const all: SigLike[] = [];
+  let before: string | undefined;
+  for (let page = 0; page < maxPages; page++) {
+    const batch = await conn.getSignaturesForAddress(authority, { limit: 1000, before });
+    all.push(...batch);
+    const last = batch[batch.length - 1];
+    if (batch.length < 1000 || !last || (last.blockTime ?? 0) < sinceUnix) break;
+    before = last.signature;
+  }
+  return readAuthorityLog(all);
+}
+
+/**
+ * Train markets from the register: one signature scan plus batched account reads.
+ * Falls back to a program scan if the register is empty or unreadable.
+ */
+export async function recentTrainMarkets(
+  client: PmAmmClient,
+  authority: PublicKey,
+  sinceUnix: number,
+): Promise<{ markets: TrainMarket[]; log: AuthorityLog | null }> {
+  let log: AuthorityLog | null = null;
+  try {
+    log = await scanAuthority(client.connection, authority, sinceUnix);
+  } catch {
+    log = null;
+  }
+  if (!log || log.markets.length === 0) return { markets: await listTrainMarkets(client, authority), log };
+  const addrs = log.markets.map((a) => new PublicKey(a));
+  const out: TrainMarket[] = [];
+  for (let i = 0; i < addrs.length; i += 100) {
+    const chunk = addrs.slice(i, i + 100);
+    const accts = (await (client.program.account as unknown as { market: { fetchMultiple(a: PublicKey[]): Promise<unknown[]> } }).market.fetchMultiple(chunk)) as (MarketAccount | null)[];
+    accts.forEach((account, j) => {
+      if (!account || !account.authority.equals(authority)) return;
+      const name = decodeName(account.name as unknown as number[]);
+      const spec = parseMarketName(name);
+      if (spec) out.push({ address: chunk[j]!, spec, account, name });
+    });
+  }
+  return { markets: out.sort((a, b) => a.account.endTs.toNumber() - b.account.endTs.toNumber()), log };
+}
+
+/** The register entry for a market. */
+export const registerMemo = (market: PublicKey, spec: TrainMarketSpec) => `DelayPool market ${market.toBase58()} ${encodeMarketName(spec)}`;
+
 export interface Route {
   from: string;
   to: string;
@@ -128,6 +238,20 @@ export async function openMarkets(client: PmAmmClient, rail: RailSource, existin
       ];
       const signature = await client.sendIxs(ixs);
       have.add(key);
+      // Announce the market in the register; retried once, and reported if it fails.
+      let registered = false;
+      for (let attempt = 0; attempt < 2 && !registered; attempt++) {
+        try {
+          await client.sendIxs([memoIx(registerMemo(market, spec), authority)]);
+          registered = true;
+        } catch {
+          /* retry once */
+        }
+      }
+      if (!registered) {
+        results.push({ spec, market: market.toBase58(), signature, seedBps, closesAt, skipped: "opened, not registered" });
+        continue;
+      }
       results.push({ spec, market: market.toBase58(), signature, seedBps, closesAt });
     }
   }

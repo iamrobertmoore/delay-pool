@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Market register: every market is announced in a memo the operator signs, so the board and the job list markets with one signature scan instead of the program scan public RPCs throttle. Settlement evidence and pool results come from the same scan. `pnpm register` backfills (29/29 tests).
 - RPC failover: server reads and writes move between two public devnet endpoints when one rate-limits, so the board and the job stay up (27/27 tests).
 - When no train is open (overnight, between peaks), the buy panel shows the latest settled train with its on-chain record and says when cover opens next.
 - Board holds up under load: one shared chain read per instance, a 10-second edge cache, and the last good board kept on screen if the public devnet RPC rate-limits a refresh.
