@@ -19,6 +19,7 @@ export const GET = handle(async (req: Request) => {
     perHour: Number(process.env.PER_HOUR ?? 1),
     allTrains: process.env.ALL_TRAINS === "1",
     reserveSol: Number(process.env.RESERVE_SOL ?? 0.06),
+    faucetUrl: process.env.FAUCET_URL ?? "https://pm-amm-devnet.vercel.app/api/faucet",
   });
   await getBoard(true);
   return json(report);

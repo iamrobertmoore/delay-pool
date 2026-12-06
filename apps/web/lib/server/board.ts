@@ -134,6 +134,7 @@ async function readBoard(): Promise<{ at: number; board: Board; markets: TrainMa
         closesAt: m.account.endTs.toNumber(),
         state,
         price: priceOf(m, now),
+        openPrice: m.account.initialPriceBps ? m.account.initialPriceBps / 10_000 : 0.5,
         pool: info?.data?.parsed?.info?.tokenAmount?.uiAmount ?? 0,
         live,
         suspended: suspended || undefined,

@@ -19,6 +19,8 @@ export interface BoardRow {
   state: RowState;
   /** YES price, 0..1, while trading. */
   price: number | null;
+  /** The price the market opened at, 0..1. */
+  openPrice?: number;
   /** Collateral in the pool, USDC. */
   pool: number;
   /** Live running status from Darwin, for trains not yet settled. */

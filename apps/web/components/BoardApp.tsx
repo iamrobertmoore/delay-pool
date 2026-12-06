@@ -312,7 +312,11 @@ export function BoardApp({ initial }: { initial: Board | null }) {
               {sel.live?.status && <p className="note">Live: {sel.live.status}</p>}
               {board && (() => {
                 const rec = sel.from === "WHI" ? board.stats.record.up : board.stats.record.down;
-                return rec.n > 0 ? <p className="note">Trains this way on this board: late {rec.late} of {rec.n}. Today&apos;s new trains open near that rate.</p> : null;
+                return rec.n > 0 ? (
+                  <p className="note">
+                    Trains this way on this board: late {rec.late} of {rec.n}.{sel.openPrice != null && <> This train opened at {cents(sel.openPrice)}.</>}
+                  </p>
+                ) : null;
               })()}
               <div ref={slipRef}>
               <div className="amounts" role="group" aria-label="Cover amount">
@@ -409,7 +413,7 @@ export function BoardApp({ initial }: { initial: Board | null }) {
         <h2>How it works</h2>
         <p>
           Each train is its own market on Solana. The price is what a dollar of cover costs: at <b>35¢</b>, a dollar of cover costs 35¢ and pays $1 if the train arrives 5
-          minutes late or more, or is cancelled. Each train opens at the rate trains in its direction have actually run late on this board, and buyers move it from there.
+          minutes late or more, or is cancelled. Each new train opens near the rate trains in its direction have run late on this board, and buyers move it from there.
           {board && board.stats.record.up.n + board.stats.record.down.n > 0 && (
             <> So far: to London, late {board.stats.record.up.late} of {board.stats.record.up.n}; home, late {board.stats.record.down.late} of {board.stats.record.down.n}.</>
           )}

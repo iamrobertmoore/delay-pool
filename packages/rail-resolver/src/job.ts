@@ -19,6 +19,9 @@ export interface TickOptions {
   open?: boolean;
   /** Keep this much SOL for settling, sweeping and the fee relay: below it, no new markets open. */
   reserveSol?: number;
+  /** Devnet only: when the operator's play money drops below `refillBelow`, ask this faucet for more. */
+  faucetUrl?: string;
+  refillBelow?: number;
 }
 
 export interface TickReport {
@@ -29,6 +32,8 @@ export interface TickReport {
   /** Operator SOL at the start of the opening step, and whether opening was held back to keep the reserve. */
   sol?: number;
   heldForReserve?: boolean;
+  usdc?: number;
+  refilled?: string;
 }
 
 export async function runTick(client: PmAmmClient, rail: RailSource, o: TickOptions = {}): Promise<TickReport> {
@@ -62,6 +67,20 @@ export async function runTick(client: PmAmmClient, rail: RailSource, o: TickOpti
   // Hold back opening near the floor so arrived trains still settle and pay out.
   const sol = (await client.connection.getBalance(authority, "confirmed")) / 1e9;
   const heldForReserve = sol < (o.reserveSol ?? 0.06);
+  // Devnet play money runs down as pools are seeded and new wallets are given a stake.
+  let usdc: number | undefined;
+  let refilled: string | undefined;
+  try {
+    const owner = authority;
+    const accts = await client.connection.getParsedTokenAccountsByOwner(owner, { mint: client.collateralMint });
+    usdc = accts.value.reduce((n, a) => n + Number(a.account.data.parsed?.info?.tokenAmount?.uiAmount ?? 0), 0);
+    if (o.faucetUrl && !o.dryRun && usdc < (o.refillBelow ?? 300)) {
+      const r = await fetch(o.faucetUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: owner.toBase58() }) });
+      refilled = r.ok ? String(((await r.json()) as { signature?: string }).signature ?? "ok") : `faucet ${r.status}`;
+    }
+  } catch (e) {
+    refilled = `refill failed: ${String((e as Error).message).slice(0, 120)}`;
+  }
   if (o.open !== false && !heldForReserve) {
     const now = await recentTrainMarkets(client, authority, 0);
     markets = now.markets;
@@ -81,5 +100,5 @@ export async function runTick(client: PmAmmClient, rail: RailSource, o: TickOpti
       dryRun: o.dryRun,
     });
   }
-  return { authority: authority.toBase58(), settled, swept, opened, sol, heldForReserve };
+  return { authority: authority.toBase58(), settled, swept, opened, sol, heldForReserve, usdc, refilled };
 }

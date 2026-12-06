@@ -6,7 +6,7 @@ Cover on your train for pennies. If it runs 5 minutes late, you are paid minutes
 
 **Live demo:** https://delay-pool.vercel.app (Solana devnet, play money)
 
-Delay Pool sells cover on one named train: "the 07:42 Whitstable to Victoria arrives 5 minutes or more late". Each train is its own yes/no market on the pm-AMM. A settlement job reads the train's actual arrival time from National Rail's Darwin data, to the second, settles the market, and writes the evidence on-chain beside the settlement. Holders are paid minutes after arrival. It runs on the Whitstable line in Kent today; the job takes any route and any run ID, so the same markets work for every timetabled train in Great Britain, and for any service with a public timetable and arrival feed.
+Delay Pool sells cover on one named train: "the 07:42 Whitstable to Victoria arrives 5 minutes or more late". Each train is its own yes/no market on the pm-AMM. A settlement job reads the train's actual arrival time from National Rail's Darwin data, to the second, settles the market, and writes the evidence on-chain beside the settlement. The payout is ready minutes after arrival and the app collects it into the holder's wallet. It runs on the Whitstable line in Kent today. The job takes any route and any Darwin run ID, so the same markets extend to any train National Rail's data covers; only this line has run so far.
 
 Devnet demonstration. Not a regulated product and not available as a financial service.
 
@@ -15,7 +15,7 @@ Devnet demonstration. Not a regulated product and not available as a financial s
 ## Judge path (2 minutes)
 
 1. Open https://delay-pool.vercel.app on a phone. You get an in-browser wallet with $10 of devnet play money. It needs no SOL: our server pays every network fee.
-2. The board shows today's covered trains with a price each: "35¢ pays $1" means a dollar of cover costs 35 cents. Each train opens at the rate trains in its direction have actually run late on the board, and buyers move it from there. Cover closes at departure, or earlier once live data forecasts a delay. Tap a train, pick an amount, tap **Cover**. The button shows exactly what you get, quoted by simulating the transaction.
+2. The board shows today's covered trains with a price each: "35¢ pays $1" means a dollar of cover costs 35 cents. Each new train opens near the rate trains in its direction have run late on the board (shrunk towards 30% while the record is short, kept between 15% and 60%), and buyers move it from there. The slip shows both the record and the price the train opened at. Cover closes at departure, or earlier once live data forecasts a delay. Tap a train, pick an amount, tap **Cover**. The button shows exactly what you get, quoted by simulating the transaction.
 3. Rows that have arrived show the result. Tap one: the panel shows the arrival time and threshold as written on-chain, with a link to the settlement transaction.
 4. Scroll to **The pool** for the other side: what each train's pool put in, got back and its net result, read from on-chain memos.
 5. Prefer your own wallet? "Use Solflare instead" connects Solflare on devnet.
@@ -25,8 +25,11 @@ Markets open from the live board up to four hours before departure, one train ea
 
 ## Why it is different
 
+Delay Pool is a top-up, not a replacement: Delay Repay pays nothing for the 5 to 14 minutes that make you miss a connection or a meeting, and that is the gap this covers.
+
 | | Delay Repay (train company) | Delay Pool |
 |---|---|---|
+| Costs | nothing extra: it comes with the ticket | the cover price, 20 to 40¢ per $1 it pays |
 | Pays from | [15 minutes late](https://www.southeasternrailway.co.uk/delay-repay) | 5 minutes late, or cancelled |
 | Paid | after a claim is submitted and checked | minutes after arrival |
 | You do | fill in a claim with ticket evidence | open the app (it collects the payout); Solflare users tap Collect |
@@ -41,7 +44,7 @@ Markets open from the live board up to four hours before departure, one train ea
 
 ## Why a pm-AMM, not a fixed premium
 
-A fixed premium has to be right before anyone buys. A train's chance of running late changes through the day: an incoming service running behind, a signal failure up the line, a wet Monday. The pm-AMM lets the price move with buying, and it is built for outcomes that expire: its liquidity shrinks with the square root of the time left, so the pool's expected loss to better-informed buyers stays even right up to departure instead of piling up in the last minutes, when people on the platform know most. Each market closes at departure, which is exactly that fixed-expiry shape. We seed the opening price from the late rate we have measured; buyers move it from there.
+A fixed premium has to be right before anyone buys. A train's chance of running late changes through the day: an incoming service running behind, a signal failure up the line, a wet Monday. The pm-AMM lets the price move with buying, and it is built for outcomes that expire: in its design (the pm-AMM paper by Moallemi and Robinson, 2024), liquidity shrinks with the square root of the time left, so the pool's expected loss to better-informed buyers stays even right up to departure instead of piling up in the last minutes, when people on the platform know most. Each market closes at departure, which is exactly that fixed-expiry shape. We seed the opening price from the late rate we have measured; buyers move it from there.
 
 ## Trust model and limits
 
@@ -91,7 +94,7 @@ RESOLVER_KEYPAIR_PATH=./devnet-key.json pnpm --dir packages/rail-resolver tick -
 
 The web app needs `RESOLVER_KEYPAIR` (a devnet key holding a little SOL and mock USDC) and `CRON_SECRET`. Optional: `RPC_URL`, `RAIL_BASE_URL`, `RAIL_API_KEY`.
 
-Uptime: the site runs on Vercel; a GitHub Actions schedule calls the protected job endpoint, with a daily Vercel cron as a fallback. It stays running through judging.
+Uptime: the site runs on Vercel; a GitHub Actions schedule calls the protected job endpoint, with a daily Vercel cron as a fallback. On a public repository the scheduled run keeps calling the job every 10 minutes for almost six hours at a time; the job also stops opening markets before the operator's SOL runs low, so settling and payouts continue.
 
 ## Data and licence
 
