@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Solana Action (Blink) for cover: `/api/actions/cover` and `/actions.json`. One signature from any devnet wallet, play money included when the wallet has none; smoke-tested end to end against production. README GIF, frame 0 the stamped board (34/34 tests).
 - Review round 1 fixes: LATE: PAID is stamped only where someone held cover, read from the pool's own result memo; trains where nobody bought say so. Cover closes early once live data forecasts a delay of 2 minutes or more, on the board and in the buy endpoint. Opening prices come from the measured late rate per direction instead of a placeholder, and the slip shows that record. README gains a trust model, why a pm-AMM, and test-wallet wording (34/34 tests).
 - Design pass: deeper stamp red for contrast, stamp overhangs its row with a rubber-stamp ink texture, pool totals move into the ledger's footer, red kept for the stamp and errors only.
 - Design B, the departures poster: signal yellow, black ink, Archivo throughout; a train that ran late gets a red LATE: PAID stamp over its price, and on load the latest one lands its stamp. Earlier settled trains fold away, a buy bar follows the thumb on phones, yesterday's trains read as a list, and the pool ledger is cached at the edge (32/32 tests).
