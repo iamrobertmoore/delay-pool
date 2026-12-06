@@ -15,7 +15,8 @@ export const GET = handle(async (req: Request) => {
     thresholdMin: Number(process.env.THRESHOLD_MIN ?? 5),
     liquidity: Number(process.env.LIQUIDITY ?? 50),
     maxNew: Number(process.env.MAX_NEW ?? 3),
-    maxPerDay: Number(process.env.MAX_PER_DAY ?? 10),
+    maxPerDay: Number(process.env.MAX_PER_DAY ?? 20),
+    perHour: Number(process.env.PER_HOUR ?? 1),
     allTrains: process.env.ALL_TRAINS === "1",
     reserveSol: Number(process.env.RESERVE_SOL ?? 0.06),
   });

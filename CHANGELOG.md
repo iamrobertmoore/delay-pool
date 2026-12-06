@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Cover spreads across the day: one train each way per departure hour, weekday windows widened to 05:30 to 10:00 and 16:00 to 21:00, up to 20 markets a day (32/32 tests).
 - Market register: every market is announced in a memo the operator signs, so the board and the job list markets with one signature scan instead of the program scan public RPCs throttle. Settlement evidence and pool results come from the same scan. `pnpm register` backfills (29/29 tests).
 - RPC failover: server reads and writes move between two public devnet endpoints when one rate-limits, so the board and the job stay up (27/27 tests).
 - When no train is open (overnight, between peaks), the buy panel shows the latest settled train with its on-chain record and says when cover opens next.

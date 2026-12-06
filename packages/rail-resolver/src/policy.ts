@@ -24,11 +24,11 @@ const between = (m: number, a: string, b: string) => {
   return m >= toMin(a) && m <= toMin(b);
 };
 
-/** Weekdays: up trains to London in the morning, down trains home in the evening. Weekends: daytime. */
+/** Weekdays: up trains to London in the morning, down trains home in the afternoon and evening. Weekends: daytime. */
 export function commuterTrains(route: Route, stdLocal: string): boolean {
   const { dow, minutes } = londonParts(stdLocal);
   const toLondon = route.from === "WHI";
-  if (isWeekday(dow)) return toLondon ? between(minutes, "05:30", "09:30") : between(minutes, "16:30", "19:30");
+  if (isWeekday(dow)) return toLondon ? between(minutes, "05:30", "10:00") : between(minutes, "16:00", "21:00");
   return between(minutes, "08:00", "20:00");
 }
 

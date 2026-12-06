@@ -315,7 +315,7 @@ export function BoardApp({ initial }: { initial: Board | null }) {
           )}
           {!anyOpen && (
             <p className="note">
-              No train is open for cover right now. Cover opens up to four hours before departure: weekday mornings to London, weekday evenings home, and
+              No train is open for cover right now. Cover opens up to four hours before departure: weekday mornings to London, weekday afternoons and evenings home, and
               daytime at weekends.
             </p>
           )}

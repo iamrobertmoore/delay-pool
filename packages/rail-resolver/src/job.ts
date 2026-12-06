@@ -13,6 +13,7 @@ export interface TickOptions {
   liquidity?: number;
   maxNew?: number;
   maxPerDay?: number;
+  perHour?: number;
   allTrains?: boolean;
   dryRun?: boolean;
   open?: boolean;
@@ -73,6 +74,7 @@ export async function runTick(client: PmAmmClient, rail: RailSource, o: TickOpti
       seedBps: seedPriceBps,
       include: o.allTrains ? undefined : commuterTrains,
       maxNew: Math.min(o.maxNew ?? 3, room),
+      perHour: o.perHour ?? 1,
       dryRun: o.dryRun,
     });
   }

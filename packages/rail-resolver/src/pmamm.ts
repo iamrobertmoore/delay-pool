@@ -7,7 +7,7 @@ import { ComputeBudgetProgram, PublicKey, TransactionInstruction } from "@solana
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { PmAmmClient, randomU48, type MarketAccount } from "@pm-amm/sdk";
 import { decide, evidence, type Outcome } from "./outcome.js";
-import { encodeMarketName, parseMarketName, type TrainMarketSpec } from "./market-name.js";
+import { encodeMarketName, parseMarketName, runDate as runDateOf, type TrainMarketSpec } from "./market-name.js";
 import type { RailSource } from "./darwin.js";
 import { parsePoolMemo, type PoolResult } from "./memo.js";
 import { hhmm, londonToUnix } from "./time.js";
@@ -175,6 +175,8 @@ export interface OpenOptions {
   include?: (route: Route, stdLocal: string) => boolean;
   /** Cap on markets opened in one run. */
   maxNew: number;
+  /** At most this many markets per direction (to London, home) per departure hour, so cover spreads across the day. */
+  perHour?: number;
   /** Do not open a market closing sooner than this. Program minimum is 300 s. */
   minLeadSec?: number;
   nowUnix?: number;
@@ -201,6 +203,12 @@ export async function openMarkets(client: PmAmmClient, rail: RailSource, existin
   const have = new Set(existing.map((m) => `${m.spec.rid}|${m.spec.from}|${m.spec.to}|${m.spec.thresholdMin}`));
   const results: OpenedMarket[] = [];
   let opened = 0;
+  const slot = (from: string, date: string, std: string) => `${date} ${std.slice(0, 2)} ${from === "WHI" ? "up" : "down"}`;
+  const perSlot = new Map<string, number>();
+  for (const m of existing) {
+    const k = slot(m.spec.from, runDateOf(m.spec.rid), m.spec.std);
+    perSlot.set(k, (perSlot.get(k) ?? 0) + 1);
+  }
 
   // Gather every route's next four hours (two board reads each: the board looks at
   // most 4 h ahead), then open in departure order so the daily cap is shared fairly.
@@ -223,10 +231,13 @@ export async function openMarkets(client: PmAmmClient, rail: RailSource, existin
       const seedBps = o.seedBps(route, svc.std);
       if (have.has(key)) continue;
       if (o.include && !o.include(route, svc.std)) continue;
+      const sk = slot(route.from, svc.std.slice(0, 10), std);
+      if (o.perHour && (perSlot.get(sk) ?? 0) >= o.perHour) continue;
       if (svc.isCancelled) { results.push({ spec, seedBps, closesAt, skipped: "already cancelled" }); continue; }
       if (closesAt - now < minLead) { results.push({ spec, seedBps, closesAt, skipped: "departs too soon" }); continue; }
       if (opened >= o.maxNew) { results.push({ spec, seedBps, closesAt, skipped: "cap reached" }); continue; }
       opened++;
+      perSlot.set(sk, (perSlot.get(sk) ?? 0) + 1);
       if (o.dryRun) { results.push({ spec, seedBps, closesAt, skipped: "dry run" }); continue; }
 
       const marketId = randomU48();

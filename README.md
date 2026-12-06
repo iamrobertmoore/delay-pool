@@ -18,7 +18,7 @@ Devnet demonstration. Not a regulated product and not available as a financial s
 4. Scroll to **The pool** for the other side: what each train's pool put in, got back and its net result, read from on-chain memos.
 5. Prefer your own wallet? "Use Solflare instead" connects Solflare on devnet.
 
-Markets open from the live board up to four hours before departure, for commuter trains (weekday mornings to London, evenings home; daytime at weekends). At night the board may be empty until the first morning trains enter the four-hour window; yesterday's results stay visible.
+Markets open from the live board up to four hours before departure, one train each way per hour in commuter time (weekdays 05:30 to 10:00 to London and 16:00 to 21:00 home; 08:00 to 20:00 at weekends). At night the board may be empty until the first morning trains enter the four-hour window; yesterday's results stay visible.
 
 ## Why it is different
 
