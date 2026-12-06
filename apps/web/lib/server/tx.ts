@@ -46,13 +46,18 @@ export interface BuyQuote {
  * pays 1 USDC if the train is late. Our key pays fees and token-account rent and
  * signs first; the user's wallet adds the only other signature.
  */
-export async function buildBuy(market: TrainMarket, user: PublicKey, amountUsdc: number): Promise<BuyQuote> {
+export async function buildBuy(market: TrainMarket, user: PublicKey, amountUsdc: number, opts: { topUpUsdc?: number } = {}): Promise<BuyQuote> {
   const { conn, key, client } = chain();
   const amountIn = Math.round(amountUsdc * 1e6);
   const m = market.account;
+  // A wallet arriving from a Blink has no play money: the same transaction gives it some first.
+  const topUp = opts.topUpUsdc
+    ? [createTransferCheckedInstruction(ata(USDC, key.publicKey), USDC, ata(m.collateralMint, user), key.publicKey, Math.round(opts.topUpUsdc * 1e6), 6)]
+    : [];
   const pre = [
     ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }),
     ...ataIxs(user, [m.yesMint, m.noMint, m.collateralMint], key.publicKey),
+    ...topUp,
     createAssociatedTokenAccountIdempotentInstruction(key.publicKey, ata(m.collateralMint, PROTOCOL_DAO, true), PROTOCOL_DAO, m.collateralMint),
   ];
   const swap = (minOutput: number) =>
