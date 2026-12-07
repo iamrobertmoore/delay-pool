@@ -14,6 +14,9 @@ export interface CallingPoint {
   etd: string | null;
   atd: string | null;
   isCancelled: boolean;
+  isPass?: boolean;
+  /** Darwin links to other runs; a "divide" (enum 1 on some feeds) splits the train here. */
+  associations?: { category: string | number; rid: string }[] | null;
 }
 
 export interface ServiceDetails {
@@ -233,6 +236,41 @@ export function failoverSource(primary: RailSource, backup: RailSource, onFail?:
   };
 }
 
+const isDivide = (c: string | number) => c === "divide" || c === 1;
+
+/**
+ * Some trains divide on the way (the Victoria trains split at Faversham, one half for
+ * Ramsgate via Whitstable, one for Dover). Darwin then lists the far stations under the
+ * other half's run ID. When `to` is missing after `from`, follow each divide after `from`
+ * and join the two halves into one calling pattern: this run up to the divide, the
+ * detached run after it.
+ */
+export function followDivides(src: RailSource): RailSource {
+  return {
+    departures: (...a) => src.departures(...a),
+    async service(rid, hint) {
+      const svc = await src.service(rid, hint);
+      if (!svc || !hint) return svc;
+      const i = svc.locations.findIndex((l) => l.crs === hint.from);
+      if (i < 0 || svc.locations.some((l, k) => k > i && l.crs === hint.to)) return svc;
+      for (let k = i + 1; k < svc.locations.length; k++) {
+        const at = svc.locations[k]!;
+        for (const a of at.associations ?? []) {
+          if (!isDivide(a.category) || !/^\d{15}$/.test(a.rid) || !at.crs) continue;
+          const std = at.std && at.std.length >= 16 ? at.std.slice(11, 16) : at.sta?.slice(11, 16);
+          if (!std) continue;
+          const part = await src.service(a.rid, { from: at.crs, to: hint.to, std });
+          if (!part) continue;
+          const j = part.locations.findIndex((l) => l.crs === at.crs);
+          if (j < 0 || !part.locations.some((l, n) => n > j && l.crs === hint.to)) continue;
+          return { ...svc, locations: [...svc.locations.slice(0, k + 1), ...part.locations.slice(j + 1)] };
+        }
+      }
+      return svc;
+    },
+  };
+}
+
 export const DEFAULT_RELAY = "https://national-rail-api.davwheat.dev";
 
 /**
@@ -242,10 +280,10 @@ export const DEFAULT_RELAY = "https://national-rail-api.davwheat.dev";
  */
 export function railFromEnv(env: Record<string, string | undefined> = process.env): RailSource {
   const relay = huxleySource({ baseUrl: env.RAIL_BASE_URL || DEFAULT_RELAY, apiKey: env.RAIL_API_KEY || undefined });
-  if (!env.RDM_BOARD_URL || !env.RDM_BOARD_KEY) return relay;
+  if (!env.RDM_BOARD_URL || !env.RDM_BOARD_KEY) return followDivides(relay);
   const rdm = rdmSource({
     boardUrl: env.RDM_BOARD_URL,
     boardKey: env.RDM_BOARD_KEY,
   });
-  return failoverSource(rdm, relay, (e) => console.warn(`rail: marketplace failed, using relay: ${String(e).slice(0, 200)}`));
+  return followDivides(failoverSource(rdm, relay, (e) => console.warn(`rail: marketplace failed, using relay: ${String(e).slice(0, 200)}`)));
 }

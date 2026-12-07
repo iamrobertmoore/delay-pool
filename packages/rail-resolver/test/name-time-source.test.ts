@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import deps from "./fixtures/departures-whi-to-vic.json";
 import { encodeMarketName, parseMarketName, runDate } from "../src/market-name.js";
 import { decide } from "../src/outcome.js";
-import { darwinTime, failoverSource, huxleySource, railFromEnv, rdmSource, type RailSource } from "../src/darwin.js";
+import { darwinTime, failoverSource, followDivides, huxleySource, railFromEnv, rdmSource, type RailSource } from "../src/darwin.js";
 import { londonToUnix } from "../src/time.js";
 
 describe("market name", () => {
@@ -150,5 +150,51 @@ describe("failoverSource", () => {
   it("uses the relay alone until marketplace keys are set", () => {
     expect(railFromEnv({})).toBeTruthy();
     expect(railFromEnv({ RDM_BOARD_URL: "https://x.test", RDM_BOARD_KEY: "k" })).toBeTruthy();
+  });
+});
+
+describe("followDivides", () => {
+  // The 16:10 Victoria to Ramsgate on 7 Dec 2026 divides at Faversham; Whitstable is on run 8086314.
+  const main = {
+    rid: "202612078086311",
+    locations: [
+      { crs: "VIC", tiploc: "VICTRIE", sta: null, eta: null, ata: null, std: "2026-12-07T16:10:00", etd: null, atd: null, isCancelled: false },
+      {
+        crs: "FAV", tiploc: "FAVRSHM", sta: "2026-12-07T17:25:00", eta: null, ata: null, std: "2026-12-07T17:31:00", etd: null, atd: null, isCancelled: false,
+        associations: [{ category: "divide", rid: "202612078086314" }],
+      },
+      { crs: "DVP", tiploc: "DOVERP", sta: "2026-12-07T18:05:00", eta: null, ata: null, std: null, etd: null, atd: null, isCancelled: false },
+    ],
+  };
+  const part = {
+    rid: "202612078086314",
+    locations: [
+      { crs: "FAV", tiploc: "", sta: null, eta: null, ata: null, std: "2026-12-07T17:33:00", etd: null, atd: null, isCancelled: false },
+      { crs: "WHI", tiploc: "WHITSTB", sta: "2026-12-07T17:41:00", eta: null, ata: "2026-12-07T17:47:30", std: null, etd: null, atd: null, isCancelled: false },
+    ],
+  };
+  const hints: unknown[] = [];
+  const src = followDivides({
+    departures: async () => [],
+    service: async (rid, hint) => {
+      hints.push(hint);
+      return (rid === main.rid ? main : rid === part.rid ? part : null) as never;
+    },
+  });
+
+  it("joins the detached half so the leg reaches Whitstable", async () => {
+    const svc = await src.service(main.rid, { from: "VIC", to: "WHI", std: "16:10" });
+    expect(svc!.locations.map((l) => l.crs)).toEqual(["VIC", "FAV", "WHI"]);
+    expect(hints[1]).toEqual({ from: "FAV", to: "WHI", std: "17:31" });
+    expect(decide({ from: "VIC", to: "WHI", thresholdMin: 5 }, svc!, 0)).toMatchObject({ kind: "late", delaySec: 390 });
+  });
+
+  it("leaves a train that already calls at the destination alone, and accepts the numeric enum", async () => {
+    expect((await src.service(main.rid, { from: "VIC", to: "DVP", std: "16:10" }))!.locations.length).toBe(3);
+    const numeric = followDivides({
+      departures: async () => [],
+      service: async (rid) => (rid === main.rid ? { ...main, locations: main.locations.map((l) => ("associations" in l ? { ...l, associations: [{ category: 1, rid: part.rid }] } : l)) } : part) as never,
+    });
+    expect((await numeric.service(main.rid, { from: "VIC", to: "WHI", std: "16:10" }))!.locations.map((l) => l.crs)).toEqual(["VIC", "FAV", "WHI"]);
   });
 });
