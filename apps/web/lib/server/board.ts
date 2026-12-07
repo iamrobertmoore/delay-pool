@@ -47,7 +47,7 @@ const hm = (t?: string | null) => (t && isSet(t) ? t.slice(11, 16) : undefined);
 
 async function liveOf(m: TrainMarket, now: number): Promise<BoardRow["live"]> {
   try {
-    const svc = await chain().rail.service(m.spec.rid);
+    const svc = await chain().rail.service(m.spec.rid, m.spec);
     if (!svc) return { status: "No live data" };
     const o = decide(m.spec, svc, now);
     const dest = svc.locations.find((l, i) => l.crs === m.spec.to && i > svc.locations.findIndex((x) => x.crs === m.spec.from));
