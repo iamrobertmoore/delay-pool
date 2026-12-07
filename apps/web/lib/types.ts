@@ -47,6 +47,8 @@ export interface Board {
   generatedAt: number;
   authority: string;
   rows: BoardRow[];
+  /** The most recent train that ran late while someone held cover, from any day. */
+  lastPayout?: { from: string; to: string; fromName: string; toName: string; std: string; date: string; memo?: string; signature?: string };
   stats: { markets: number; settled: number; late: number; paid: number; openPool: number; record: { up: LateRecord; down: LateRecord } };
 }
 

@@ -187,13 +187,26 @@ export function BoardApp({ initial }: { initial: Board | null }) {
   }, [selected]);
   const estimate = sel?.state === "open" && sel.price ? (amount * (1 - FEE)) / sel.price : null;
   const lateMin = latest ? lateMinutes(latest.settlement?.memo) : NaN;
-  const ticker = latest
-    ? `The ${latest.std} ${latest.to === "WHI" ? `from ${shortStation(latest.fromName)}` : `to ${shortStation(latest.toName)}`}${latest.date !== today ? " yesterday" : ""} ${
-        latest.state === "late"
-          ? `arrived ${Number.isFinite(lateMin) ? `${lateMin} min ` : ""}late. ${outcomeLine(latest)}`
-          : `arrived on time. ${outcomeLine(latest)}`
-      }`
-    : null;
+  // When neither today nor yesterday had a payout, the line points to the latest one from any day.
+  const payout = !(latest?.state === "late" && latest.cover === "held") ? board?.lastPayout : undefined;
+  const dayOf = (date: string) =>
+    date === today
+      ? ""
+      : date === ukToday(-1)
+        ? " yesterday"
+        : ` on ${new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${date}T12:00:00Z`))}`;
+  const trainName = (r: { std: string; to: string; fromName: string; toName: string }) =>
+    `The ${r.std} ${r.to === "WHI" ? `from ${shortStation(r.fromName)}` : `to ${shortStation(r.toName)}`}`;
+  const payoutLate = payout ? lateMinutes(payout.memo) : NaN;
+  const ticker = payout
+    ? `${trainName(payout)}${dayOf(payout.date)} arrived ${Number.isFinite(payoutLate) ? `${payoutLate} min ` : ""}late. Cover paid out.`
+    : latest
+      ? `${trainName(latest)}${dayOf(latest.date)} ${
+          latest.state === "late"
+            ? `arrived ${Number.isFinite(lateMin) ? `${lateMin} min ` : ""}late. ${outcomeLine(latest)}`
+            : `arrived on time. ${outcomeLine(latest)}`
+        }`
+      : null;
   const position = me?.positions.find((p) => p.market === sel?.market);
 
   // Quote for the selected train and amount: the exact cover, by simulation on the server.
@@ -326,10 +339,20 @@ export function BoardApp({ initial }: { initial: Board | null }) {
             <p>One train an hour, opened about four hours before it leaves.</p>
           </div>
         )}
-        {ticker && latest && (
-          <p className={`notice ${latest.state}`}>
-            <b>{latest.state === "late" ? (latest.cover === "held" ? "PAID" : "LATE") : "ON TIME"}</b>
-            <span>{ticker}</span>
+        {ticker && (payout || latest) && (
+          <p className={`notice ${payout ? "late" : latest!.state}`}>
+            <b>{payout ? "PAID" : latest!.state === "late" ? (latest!.cover === "held" ? "PAID" : "LATE") : "ON TIME"}</b>
+            <span>
+              {ticker}
+              {payout?.signature && (
+                <>
+                  {" "}
+                  <a href={explorerTx(payout.signature)} target="_blank" rel="noreferrer">
+                    View settlement
+                  </a>
+                </>
+              )}
+            </span>
           </p>
         )}
         <div className="nre">

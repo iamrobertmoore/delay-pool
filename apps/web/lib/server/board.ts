@@ -152,10 +152,25 @@ async function readBoard(): Promise<{ at: number; board: Board; markets: TrainMa
     if (!had || r.pool > had.pool) byTrain.set(k, r);
   }
   const shown = [...byTrain.values()].sort((a, b) => (a.date + a.std).localeCompare(b.date + b.std));
+  // The latest payout from any day, so the board can always point to one.
+  const paid = markets
+    .filter((m) => m.account.resolved && m.account.winningSide === 1 && coverOf(m) === "held")
+    .sort((a, b) => b.account.endTs.toNumber() - a.account.endTs.toNumber())[0];
+  const paidSettlement = paid ? await settlementOf(paid, log) : undefined;
   const board: Board = {
     generatedAt: now,
     authority: authority().toBase58(),
     rows: shown,
+    lastPayout: paid && {
+      from: paid.spec.from,
+      to: paid.spec.to,
+      fromName: STATIONS[paid.spec.from] ?? paid.spec.from,
+      toName: STATIONS[paid.spec.to] ?? paid.spec.to,
+      std: paid.spec.std,
+      date: runDate(paid.spec.rid),
+      memo: paidSettlement?.memo,
+      signature: paidSettlement?.signature,
+    },
     stats: {
       markets: markets.length,
       settled: markets.filter((m) => m.account.resolved).length,

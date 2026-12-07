@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The PAID line under the board always points to the latest payout, from any day, with a link to its settlement; before, it only looked at today and yesterday, so a quiet day left the board with no payout to show (48/48 tests).
 - One market per train, even when two job runs overlap: the market ID is derived from the departure hour it fills, so a second run trying to open the same slot finds the address taken and stands down. On 7 December the local scheduler and the GitHub schedule ran seven seconds apart and both opened the 18:25 from St Pancras; the board now shows that train once (48/48 tests).
 - Darwin straight from the Rail Data Marketplace ("Live Departure Board - Staff Version"), with the public relay as fallback. The marketplace has no lookup by run ID, so the job finds each run on the detailed board at its departure time; on 7 December both sources gave the same arrival times to the second for all ten Whitstable to Victoria runs that had arrived. Trains that divide on the way (the Victoria trains split at Faversham) now reach Whitstable: the job follows Darwin's divide link and joins the two halves (46/46 tests).
 - Phone test with commuters: each direction lists the hours still to come with the time cover opens for them (four hours before departure, one train an hour); the board shows only today's trains in the chosen direction, so yesterday's payout no longer sits in the homebound list; tapping a train on a phone scrolls its details into view; the header reads "Demo balance" (38/38 tests).
