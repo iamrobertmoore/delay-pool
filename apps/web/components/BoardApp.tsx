@@ -4,6 +4,7 @@ import type { Board, BoardRow, Me } from "@/lib/types";
 import { burnerWallet, paidRecords, savePaid, signAndSend, solflareWallet, type AppWallet, type PaidRecord } from "@/lib/client/wallet";
 import { cents, friendly, money, plusMinutes, shortStation } from "@/lib/format";
 import { PoolLedger } from "./PoolLedger";
+import { hm, laterSlots, ukNow } from "@/lib/schedule";
 
 const AMOUNTS = [0.5, 1, 2];
 const explorerTx = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
@@ -43,6 +44,8 @@ export function BoardApp({ initial }: { initial: Board | null }) {
   const [quoteErr, setQuoteErr] = useState<string | null>(null);
   const claiming = useRef(new Set<string>());
   const slipRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
+  const tapped = useRef(false);
   const [slipInView, setSlipInView] = useState(true);
 
   // Board, refreshed every 15 s.
@@ -137,27 +140,51 @@ export function BoardApp({ initial }: { initial: Board | null }) {
   const down = rowsToday.filter((r) => r.to === "WHI");
   const activeTab = tab ?? (down.some((r) => r.state === "open") && !up.some((r) => r.state === "open") ? "down" : up.length || !down.length ? "up" : "down");
   const tabRows = activeTab === "up" ? up : down;
-  // The latest settled train stays pinned at the top of the board, green if it ran
-  // late, even when it is yesterday's or on the other tab.
-  const settled = (board?.rows ?? []).filter((r) => r.state === "late" || r.state === "on_time");
-  const latest =
-    [...settled].reverse().find((r) => r.state === "late" && r.cover === "held") ??
-    [...settled].reverse().find((r) => r.state === "late") ??
-    settled[settled.length - 1] ??
-    null;
-  const pinned = latest && !tabRows.some((r) => r.market === latest.market) ? latest : null;
-  const allRows = pinned ? [pinned, ...tabRows] : tabRows;
+  // The latest settled train anywhere feeds the ticker line under the board. The board
+  // itself lists only today's trains in the chosen direction: yesterday's live in their
+  // own section below, so they never read as an answer for today.
+  const latestOf = (rs: BoardRow[]) => {
+    const settled = rs.filter((r) => r.state === "late" || r.state === "on_time");
+    return (
+      [...settled].reverse().find((r) => r.state === "late" && r.cover === "held") ??
+      [...settled].reverse().find((r) => r.state === "late") ??
+      settled[settled.length - 1] ??
+      null
+    );
+  };
+  const latest = latestOf(board?.rows ?? []);
+  const latestHere = latestOf(tabRows);
+  const allRows = tabRows;
   // Earlier settled trains fold away so today's open trains and the buy slip stay near
-  // the top; the latest settled train always stays on the board.
-  const earlier = allRows.filter((r) => (r.state === "late" || r.state === "on_time") && r.market !== latest?.market);
+  // the top; the latest settled train in this direction stays on the board.
+  const earlier = allRows.filter((r) => (r.state === "late" || r.state === "on_time") && r.market !== latestHere?.market);
   const rows = showEarlier ? allRows : allRows.filter((r) => !earlier.includes(r));
   const earlierLate = earlier.filter((r) => r.state === "late").length;
   const earlierPaid = earlier.filter((r) => r.state === "late" && r.cover === "held").length;
-  const flipMarket = latest?.state === "late" && latest.cover === "held" ? latest.market : null;
+  const flipMarket = latestHere?.state === "late" && latestHere.cover === "held" ? latestHere.market : null;
   // With nothing open (overnight, between peaks) the panel shows the latest settled train
   // and its on-chain record, rather than standing empty.
   const anyOpen = (board?.rows ?? []).some((r) => r.state === "open");
-  const sel = (board?.rows ?? []).find((r) => r.market === selected) ?? tabRows.find((r) => r.state === "open") ?? latest ?? null;
+  const sel = tabRows.find((r) => r.market === selected) ?? tabRows.find((r) => r.state === "open") ?? latestHere ?? null;
+  // When the next trains in this direction open for cover: one train an hour, four hours ahead.
+  const slots = useMemo(() => {
+    if (!board || !clock) return [];
+    const taken = new Set(tabRows.map((r) => Number(r.std.slice(0, 2))));
+    return laterSlots(activeTab, ukNow(), taken);
+  }, [board, clock, activeTab, tabRows.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const openHere = tabRows.some((r) => r.state === "open");
+
+  // On a phone the details sit below the board: after a tap, bring them into view.
+  useEffect(() => {
+    if (!tapped.current) return;
+    tapped.current = false;
+    const el = panelRef.current;
+    if (!el || window.matchMedia("(min-width: 960px)").matches) return;
+    const top = el.getBoundingClientRect().top;
+    if (top > window.innerHeight - 120 || top < 0) {
+      window.scrollTo({ top: window.scrollY + top - 12, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }
+  }, [selected]);
   const estimate = sel?.state === "open" && sel.price ? (amount * (1 - FEE)) / sel.price : null;
   const lateMin = latest ? lateMinutes(latest.settlement?.memo) : NaN;
   const ticker = latest
@@ -240,7 +267,7 @@ export function BoardApp({ initial }: { initial: Board | null }) {
       <header className="top">
         <span className="brand">Delay Pool</span>
         <span className="wallet" title={wallet?.publicKey.toBase58()}>
-          {wallet?.kind === "solflare" ? "Solflare" : "Wallet"} <b>{me ? money(me.usdc) : "..."}</b>
+          {wallet?.kind === "solflare" ? "Solflare demo balance" : "Demo balance"} <b>{me ? money(me.usdc) : "..."}</b>
         </span>
       </header>
 
@@ -270,7 +297,7 @@ export function BoardApp({ initial }: { initial: Board | null }) {
           </button>
         )}
         {board && rows.length === 0 && (
-          <p className="empty">No trains with cover on this board yet. Markets open up to four hours before departure, for commuter trains.</p>
+          <p className="empty">{activeTab === "up" ? "No train to London" : "No train home"} is open for cover yet today.</p>
         )}
         {rows.map((r) => (
           <Row
@@ -280,11 +307,25 @@ export function BoardApp({ initial }: { initial: Board | null }) {
             flip={r.market === flipMarket}
             cross={activeTab === "up" ? r.to === "WHI" : r.from === "WHI"}
             active={sel?.market === r.market}
-            onSelect={() => setSelected(r.market)}
+            onSelect={() => { tapped.current = true; setSelected(r.market); }}
             mine={me?.positions.find((p) => p.market === r.market)?.yes}
             paid={paid[r.market]}
           />
         ))}
+        {board && slots.length > 0 && (
+          <div className="later" aria-label="Cover opening later">
+            <h3>{slots[0]!.day === "tomorrow" ? "Cover opens tomorrow" : openHere ? "Later trains" : "Cover opens later"}</h3>
+            <ul>
+              {slots.map((s) => (
+                <li key={`${s.day}${s.from}`}>
+                  <span className="num">{hm(s.from)} to {hm(s.to)}</span>
+                  <span>{s.opensAt <= ukNow().minutes && s.day === "today" ? "Opening now" : <>Cover opens <b className="num">{hm(s.opensAt)}</b></>}</span>
+                </li>
+              ))}
+            </ul>
+            <p>One train an hour, opened about four hours before it leaves.</p>
+          </div>
+        )}
         {ticker && latest && (
           <p className={`notice ${latest.state}`}>
             <b>{latest.state === "late" ? (latest.cover === "held" ? "PAID" : "LATE") : "ON TIME"}</b>
@@ -298,8 +339,20 @@ export function BoardApp({ initial }: { initial: Board | null }) {
       </section>
 
       <aside className="side">
-      {sel && (
+      {!sel && board && (
         <section className="panel" aria-live="polite">
+          <h2>{activeTab === "up" ? "To London" : "Home to Whitstable"}: nothing open yet</h2>
+          {slots[0] && (
+            <p>
+              The next train {activeTab === "up" ? "to London" : "home"} opens for cover {slots[0].day === "tomorrow" ? "tomorrow " : ""}at about <b className="num">{hm(slots[0].opensAt)}</b>,
+              for a departure between {hm(slots[0].from)} and {hm(slots[0].to)}. Come back then, or try the other direction.
+            </p>
+          )}
+          <p className="note">Delay Repay: from <b>15 min</b>, by claim form with ticket evidence. Delay Pool: from <b>5 min</b>, minutes after arrival, nothing to fill in.</p>
+        </section>
+      )}
+      {sel && (
+        <section className="panel" aria-live="polite" ref={panelRef}>
           <h2>
             {sel.std} {shortStation(sel.fromName)} to {shortStation(sel.toName)}
             {sel.live?.sta ? `, due ${sel.live.sta}` : ""}
@@ -374,10 +427,10 @@ export function BoardApp({ initial }: { initial: Board | null }) {
               {msg.text} {msg.sig && <a href={explorerTx(msg.sig)} target="_blank" rel="noreferrer">View transaction</a>}
             </p>
           )}
-          {!anyOpen && (
+          {!openHere && slots[0] && (
             <p className="note">
-              No train is open for cover right now. Cover opens up to four hours before departure: weekday mornings to London, weekday afternoons and evenings home, and
-              daytime at weekends.
+              {anyOpen ? `Nothing open ${activeTab === "up" ? "to London" : "home"} right now; the other direction has trains open.` : "No train is open for cover right now."} The next one opens{" "}
+              {slots[0].day === "tomorrow" ? "tomorrow " : ""}at about <b className="num">{hm(slots[0].opensAt)}</b>.
             </p>
           )}
           <p className="note">Delay Repay: from <b>15 min</b>, by claim form with ticket evidence. Delay Pool: from <b>{sel.thresholdMin} min</b>, minutes after arrival, nothing to fill in.</p>
@@ -428,7 +481,7 @@ export function BoardApp({ initial }: { initial: Board | null }) {
             {board.stats.openPool > 0 && <> {money(board.stats.openPool)} sits in today&apos;s open pools.</>}
           </p>
         )}
-        <p>Why Solana: settling a train and paying everyone costs a fraction of a cent and takes about a second. Opening a train&apos;s market costs about 0.028 SOL once, so we cover the trains commuters actually ride.</p>
+        <p>Why Solana: settling a train and paying everyone costs a fraction of a cent and takes about a second. Opening a train&apos;s market costs about 0.028 SOL once, so only the trains commuters actually ride get one.</p>
       </section>
 
       <PoolLedger board={board} />

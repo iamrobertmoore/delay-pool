@@ -82,6 +82,14 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .earlier { display: flex; justify-content: space-between; gap: 12px; width: 100%; background: transparent; border: 0; border-bottom: 1px solid var(--rule); padding: 10px 0; font-size: 13.5px; color: var(--ink-2); text-align: left; }
 .earlier b { color: var(--ink); font-weight: 800; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .earlier:hover b { text-decoration-thickness: 3px; }
+.later { padding: 14px 0 12px; border-bottom: 1px solid var(--rule); }
+.later h3 { font: 800 15px/1.2 var(--type); letter-spacing: .01em; text-transform: uppercase; margin-bottom: 6px; }
+.later ul { list-style: none; padding: 0; }
+.later li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 15px; border-top: 1px dashed color-mix(in srgb, var(--ink) 35%, transparent); }
+.later li:first-child { border-top: 0; }
+.later li span:first-child { font-weight: 700; }
+.later li b { font-weight: 800; }
+.later p { margin-top: 6px; font-size: 13px; color: var(--ink-2); }
 .empty { padding: 22px 0; color: var(--ink-2); font-size: 15px; border-bottom: 1px solid var(--rule); }
 .nre { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--ink-2); padding: 10px 0 0; }
 .nre a { color: var(--ink-2); font-weight: 500; }
