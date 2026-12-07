@@ -24,6 +24,13 @@ interface Quote { tx: string; yesOut: number; amountIn: number; at: number; mark
 const FEE = 0.02;
 /** "arrived 14:08:14 (+17m14s)" -> 17 */
 const lateMinutes = (memo?: string) => Number(memo?.match(/\(\+(\d+)m/)?.[1] ?? NaN);
+const wasCancelled = (memo?: string) => !!memo && /cancelled/.test(memo);
+/** "was cancelled", "arrived 9 min late" or "arrived late", from the settlement memo. */
+const howLate = (memo?: string) => {
+  if (wasCancelled(memo)) return "was cancelled";
+  const m = lateMinutes(memo);
+  return `arrived ${Number.isFinite(m) ? `${m} min ` : ""}late`;
+};
 
 export function BoardApp({ initial }: { initial: Board | null }) {
   const [board, setBoard] = useState<Board | null>(initial);
@@ -186,7 +193,6 @@ export function BoardApp({ initial }: { initial: Board | null }) {
     }
   }, [selected]);
   const estimate = sel?.state === "open" && sel.price ? (amount * (1 - FEE)) / sel.price : null;
-  const lateMin = latest ? lateMinutes(latest.settlement?.memo) : NaN;
   // When neither today nor yesterday had a payout, the line points to the latest one from any day.
   const payout = !(latest?.state === "late" && latest.cover === "held") ? board?.lastPayout : undefined;
   const dayOf = (date: string) =>
@@ -197,15 +203,10 @@ export function BoardApp({ initial }: { initial: Board | null }) {
         : ` on ${new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${date}T12:00:00Z`))}`;
   const trainName = (r: { std: string; to: string; fromName: string; toName: string }) =>
     `The ${r.std} ${r.to === "WHI" ? `from ${shortStation(r.fromName)}` : `to ${shortStation(r.toName)}`}`;
-  const payoutLate = payout ? lateMinutes(payout.memo) : NaN;
   const ticker = payout
-    ? `${trainName(payout)}${dayOf(payout.date)} arrived ${Number.isFinite(payoutLate) ? `${payoutLate} min ` : ""}late. Cover paid out.`
+    ? `${trainName(payout)}${dayOf(payout.date)} ${howLate(payout.memo)}. Cover paid out.`
     : latest
-      ? `${trainName(latest)}${dayOf(latest.date)} ${
-          latest.state === "late"
-            ? `arrived ${Number.isFinite(lateMin) ? `${lateMin} min ` : ""}late. ${outcomeLine(latest)}`
-            : `arrived on time. ${outcomeLine(latest)}`
-        }`
+      ? `${trainName(latest)}${dayOf(latest.date)} ${latest.state === "late" ? howLate(latest.settlement?.memo) : "arrived on time"}. ${outcomeLine(latest)}`
       : null;
   const position = me?.positions.find((p) => p.market === sel?.market);
 
@@ -541,7 +542,10 @@ function outcomeLine(r: BoardRow): string {
 }
 
 function yesterdayLabel(r: BoardRow): string {
-  if (r.state === "late") return r.cover === "held" ? "Late, paid" : "Late, no cover held";
+  if (r.state === "late") {
+    const what = wasCancelled(r.settlement?.memo) ? "Cancelled" : "Late";
+    return r.cover === "held" ? `${what}, paid` : `${what}, no cover held`;
+  }
   return "On time";
 }
 
@@ -566,7 +570,7 @@ function Row({ r, day, flip, cross, active, onSelect, mine, paid }: { r: BoardRo
     : r.state === "late" || r.state === "on_time"
       ? arrived
         ? `Arrived ${arrived}, ${r.state === "late" ? (Number.isFinite(mins) ? `${mins} min late` : "late") : "on time"}`
-        : r.state === "late" ? "Late or cancelled" : "On time"
+        : r.state === "late" ? (wasCancelled(r.settlement?.memo) ? "Cancelled" : "Late") : "On time"
       : r.state === "closed" ? r.live?.status ?? "Departed" : r.live?.status ?? `Cover if ${r.thresholdMin}+ min late`;
   const state = replay ? "open" : r.state;
   let price: React.ReactNode = <>closed</>;
