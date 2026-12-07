@@ -2,15 +2,15 @@
 //
 //   RESOLVER_KEYPAIR_PATH=./resolver.json pnpm tick [--dry-run] [--no-open]
 //
-// Env: RESOLVER_KEYPAIR (JSON array) or RESOLVER_KEYPAIR_PATH, RPC_URL, RAIL_BASE_URL,
-//      RAIL_API_KEY, THRESHOLD_MIN (5), LIQUIDITY (50), MAX_NEW (3), MAX_PER_DAY (10),
+// Env: RESOLVER_KEYPAIR (JSON array) or RESOLVER_KEYPAIR_PATH, RPC_URL, RDM_BOARD_URL,
+//      RDM_BOARD_KEY, RDM_SERVICE_URL, RDM_SERVICE_KEY, RAIL_BASE_URL, RAIL_API_KEY, THRESHOLD_MIN (5), LIQUIDITY (50), MAX_NEW (3), MAX_PER_DAY (10),
 //      ALL_TRAINS=1 to ignore the commuter-hours filter.
 
 import { readFileSync } from "node:fs";
 import { Connection, Keypair } from "@solana/web3.js";
 import { AnchorProvider, Wallet } from "@anchor-lang/core";
 import { PmAmmClient } from "@pm-amm/sdk";
-import { DEVNET_MOCK_USDC, PM_AMM_PROGRAM_ID, huxleySource, runTick } from "../src/index.js";
+import { DEVNET_MOCK_USDC, PM_AMM_PROGRAM_ID, railFromEnv, runTick } from "../src/index.js";
 
 const env = (k: string, d?: string) => process.env[k] ?? d;
 
@@ -25,7 +25,7 @@ async function main() {
   const key = loadKey();
   const conn = new Connection(env("RPC_URL", "https://api.devnet.solana.com")!, "confirmed");
   const client = PmAmmClient.fromProvider(new AnchorProvider(conn, new Wallet(key), { commitment: "confirmed" }), PM_AMM_PROGRAM_ID, DEVNET_MOCK_USDC);
-  const rail = huxleySource({ baseUrl: env("RAIL_BASE_URL", "https://national-rail-api.davwheat.dev")!, apiKey: env("RAIL_API_KEY") });
+  const rail = railFromEnv();
   const before = await conn.getBalance(key.publicKey);
   const report = await runTick(client, rail, {
     thresholdMin: Number(env("THRESHOLD_MIN", "5")),

@@ -2,7 +2,7 @@ import "server-only";
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import { AnchorProvider, Wallet } from "@anchor-lang/core";
 import { PmAmmClient } from "@pm-amm/sdk";
-import { DEVNET_MOCK_USDC, PM_AMM_PROGRAM_ID, failoverFetch, huxleySource, rpcEndpoints, type RailSource } from "@delay-pool/rail-resolver";
+import { DEVNET_MOCK_USDC, PM_AMM_PROGRAM_ID, failoverFetch, railFromEnv, rpcEndpoints, type RailSource } from "@delay-pool/rail-resolver";
 
 let cached: { conn: Connection; key: Keypair; client: PmAmmClient; rail: RailSource } | null = null;
 
@@ -24,10 +24,7 @@ export function chain() {
   });
   const key = loadKey();
   const client = PmAmmClient.fromProvider(new AnchorProvider(conn, new Wallet(key), { commitment: "confirmed" }), PM_AMM_PROGRAM_ID, DEVNET_MOCK_USDC);
-  const rail = huxleySource({
-    baseUrl: process.env.RAIL_BASE_URL ?? "https://national-rail-api.davwheat.dev",
-    apiKey: process.env.RAIL_API_KEY || undefined,
-  });
+  const rail = railFromEnv();
   cached = { conn, key, client, rail };
   return cached;
 }
