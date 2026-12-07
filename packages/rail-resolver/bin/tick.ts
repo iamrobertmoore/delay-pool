@@ -3,7 +3,7 @@
 //   RESOLVER_KEYPAIR_PATH=./resolver.json pnpm tick [--dry-run] [--no-open]
 //
 // Env: RESOLVER_KEYPAIR (JSON array) or RESOLVER_KEYPAIR_PATH, RPC_URL, RDM_BOARD_URL,
-//      RDM_BOARD_KEY, RDM_SERVICE_URL, RDM_SERVICE_KEY, RAIL_BASE_URL, RAIL_API_KEY, THRESHOLD_MIN (5), LIQUIDITY (50), MAX_NEW (3), MAX_PER_DAY (10),
+//      RDM_BOARD_KEY, RAIL_BASE_URL, RAIL_API_KEY, THRESHOLD_MIN (5), LIQUIDITY (50), MAX_NEW (3), MAX_PER_DAY (10),
 //      ALL_TRAINS=1 to ignore the commuter-hours filter.
 
 import { readFileSync } from "node:fs";

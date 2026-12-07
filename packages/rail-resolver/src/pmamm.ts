@@ -294,7 +294,7 @@ export async function settleDue(
     if (!m.account.authority.equals(authority)) continue;
     const base = { market: m.address.toBase58(), name: m.name };
     try {
-      const svc = await rail.service(m.spec.rid);
+      const svc = await rail.service(m.spec.rid, m.spec);
       if (!svc) { out.push({ ...base, outcome: { kind: "needs_review", reason: "Darwin no longer holds this service" } }); continue; }
       const outcome = decide(m.spec, svc, now);
       if (outcome.kind !== "late" && outcome.kind !== "on_time" && outcome.kind !== "cancelled") { out.push({ ...base, outcome }); continue; }

@@ -50,7 +50,7 @@ A fixed premium has to be right before anyone buys. A train's chance of running 
 
 - **One operator key settles.** The resolver key opens and settles every market. The check is the evidence memo in the same transaction: the run ID, scheduled and actual arrival to the second, and the threshold. Anyone can look the run ID up in Darwin and replay the rule (`packages/rail-resolver/src/outcome.ts`). If the data is missing or contradictory the job does not settle; it reports `needs_review` and retries.
 - **No buying on a delay already forecast.** The board and the buy endpoint stop selling cover once live data forecasts the train 2 minutes late or more, or cancelled. A determined trader could still call the program directly before departure; a production version would have the program check a signed status from the resolver.
-- **Live data comes through a public Darwin relay** while the Rail Data Marketplace key is pending; switching is two environment variables.
+- **Two routes to the same Darwin records.** The job reads Darwin's staff feed from the Rail Data Marketplace. If that call fails, it asks a public Darwin relay for the same run. Before switching on 7 December I ran both against every Whitstable to Victoria train that had arrived that morning: the same arrival times to the second, and the same verdicts.
 - **Devnet, play money, test wallets.** Every buyer so far is a test wallet. The pool is down overall because the first trains opened at a placeholder 20 to 30% while 6 of the first 14 ran late; opening prices now come from that record. A real product would sell parametric cover through an authorised insurer partner, with this market as its pricing and settlement layer.
 
 ## The resolver is a reusable pm-AMM oracle adapter
@@ -58,9 +58,9 @@ A fixed premium has to be right before anyone buys. A train's chance of running 
 `packages/rail-resolver` has no dependency on this app. Any pm-AMM market whose name follows the train format can be settled by whoever holds its authority key:
 
 ```ts
-import { huxleySource, listTrainMarkets, settleDue } from "@delay-pool/rail-resolver";
+import { railFromEnv, listTrainMarkets, settleDue } from "@delay-pool/rail-resolver";
 const markets = await listTrainMarkets(client, authority);
-const results = await settleDue(client, huxleySource({ baseUrl, apiKey }), markets);
+const results = await settleDue(client, railFromEnv(), markets);
 ```
 
 The settlement rule is a pure function (`decide`) tested against real Darwin records, including one from the 12:27 Whitstable to Victoria on 5 December 2026, which arrived 17 minutes 14 seconds late.
@@ -92,12 +92,12 @@ pnpm test
 RESOLVER_KEYPAIR_PATH=./devnet-key.json pnpm --dir packages/rail-resolver tick --dry-run
 ```
 
-The web app needs `RESOLVER_KEYPAIR` (a devnet key holding a little SOL and mock USDC) and `CRON_SECRET`. Optional: `RPC_URL`, `RAIL_BASE_URL`, `RAIL_API_KEY`.
+The web app needs `RESOLVER_KEYPAIR` (a devnet key holding a little SOL and mock USDC) and `CRON_SECRET`. Optional: `RPC_URL`; `RDM_BOARD_URL` and `RDM_BOARD_KEY` for the Rail Data Marketplace "Live Departure Board - Staff Version" product; `RAIL_BASE_URL` and `RAIL_API_KEY` for the fallback relay.
 
 Uptime: the site runs on Vercel; a GitHub Actions schedule calls the protected job endpoint, with a daily Vercel cron as a fallback. On a public repository the scheduled run keeps calling the job every 10 minutes for almost six hours at a time; the job also stops opening markets before the operator's SOL runs low, so settling and payouts continue.
 
 ## Data and licence
 
-Train data: National Rail Enquiries Darwin, under the NRE open data licence. Powered by National Rail Enquiries. This is an unofficial demonstration, not endorsed by National Rail. Live data comes from a public Darwin JSON relay during development; the job switches to a Rail Data Marketplace key by setting `RAIL_BASE_URL` and `RAIL_API_KEY`.
+Train data: National Rail Darwin, from the Rail Data Marketplace product "Live Departure Board - Staff Version" (Rail Delivery Group, open licence). Attribution: National Rail. A public Darwin JSON relay is the fallback. This is an unofficial demonstration, not endorsed by National Rail.
 
 Built during the Solana Perps and Prediction Markets hackathon: the first commit is 5 December 2026. Uses the pm-AMM program and SDK (MIT). Code: MIT.

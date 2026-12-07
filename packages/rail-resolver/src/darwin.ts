@@ -41,8 +41,18 @@ export interface BoardService {
 export interface RailSource {
   /** Departures from `from` calling at `to`, scheduled within [now+offsetMin, now+offsetMin+windowMin]. */
   departures(from: string, to: string, offsetMin: number, windowMin: number): Promise<BoardService[]>;
-  /** Full calling pattern with actual times, by Darwin RID. Null when Darwin no longer holds it. */
-  service(rid: string): Promise<ServiceDetails | null>;
+  /**
+   * Calling pattern with actual times, by Darwin RID. Null when Darwin no longer holds it.
+   * `hint` (the market's stations and departure time) lets a source find the run on a board.
+   */
+  service(rid: string, hint?: ServiceHint): Promise<ServiceDetails | null>;
+}
+
+export interface ServiceHint {
+  from: string;
+  to: string;
+  /** "HH:MM" scheduled departure from `from`, UK local, on the RID's running date. */
+  std: string;
 }
 
 export interface HuxleyOptions {
@@ -133,9 +143,6 @@ export interface RdmOptions {
   /** Base URL of the "Live Departure Board - Staff Version" product, up to and including /LDBSVWS/api/20220120. */
   boardUrl: string;
   boardKey: string;
-  /** Base URL that serves GetServiceDetailsByRID; defaults to boardUrl. */
-  serviceUrl?: string;
-  serviceKey?: string;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
   now?: () => number;
@@ -164,10 +171,37 @@ export function rdmSource(opts: RdmOptions): RailSource {
       const q = `numRows=50&filterCRS=${to}&filterType=to&timeOffset=${off}&timeWindow=${win}`;
       return mapBoard(await get(opts.boardUrl, opts.boardKey, `/GetDepartureBoardByCRS/${from}/${darwinTime(now())}?${q}`));
     },
-    async service(rid) {
+    async service(rid, hint) {
       checkRid(rid);
-      const body = await get(opts.serviceUrl ?? opts.boardUrl, opts.serviceKey ?? opts.boardKey, `/GetServiceDetailsByRID/${rid}`);
-      return mapService(body);
+      // The marketplace's staff product has no lookup by RID, so ask the board at `from`
+      // for the minutes around the scheduled departure, with details, and pick the RID.
+      // Asked about a past time it still lists the run, with actual times at every stop.
+      if (!hint) throw new Error("rdm needs the market's stations to find a run");
+      checkCrs(hint.from);
+      checkCrs(hint.to);
+      const m = /^(\d{2}):(\d{2})$/.exec(hint.std);
+      if (!m) throw new Error(`bad std ${hint.std}`);
+      const mins = Number(m[1]) * 60 + Number(m[2]) - 5;
+      if (mins < 0) throw new Error("rdm: departure too close to midnight for a board query");
+      const time = `${rid.slice(0, 8)}T${String(Math.floor(mins / 60)).padStart(2, "0")}${String(mins % 60).padStart(2, "0")}00`;
+      const q = `numRows=10&filterCRS=${hint.to}&filterType=to&timeOffset=0&timeWindow=30`;
+      const body = (await get(opts.boardUrl, opts.boardKey, `/GetDepBoardWithDetails/${hint.from}/${time}?${q}`)) as
+        | { trainServices?: (BoardService & { eta?: string | null; subsequentLocations?: CallingPoint[] })[] | null }
+        | null;
+      const s = body?.trainServices?.find((t) => t.rid === rid);
+      if (!s || !Array.isArray(s.subsequentLocations)) return null;
+      const here: CallingPoint = {
+        crs: hint.from,
+        tiploc: "",
+        sta: s.sta ?? null,
+        eta: s.eta ?? null,
+        ata: s.ata ?? null,
+        std: s.std ?? null,
+        etd: s.etd ?? null,
+        atd: s.atd ?? null,
+        isCancelled: Boolean(s.isCancelled),
+      };
+      return mapService({ rid, operatorCode: s.operatorCode, locations: [here, ...s.subsequentLocations] });
     },
   };
 }
@@ -186,15 +220,15 @@ export function failoverSource(primary: RailSource, backup: RailSource, onFail?:
         return backup.departures(from, to, offsetMin, windowMin);
       }
     },
-    async service(rid) {
+    async service(rid, hint) {
       try {
-        const s = await primary.service(rid);
+        const s = await primary.service(rid, hint);
         if (s) return s;
       } catch (e) {
         if (String(e).includes("bad rid")) throw e;
         onFail?.(e);
       }
-      return backup.service(rid);
+      return backup.service(rid, hint);
     },
   };
 }
@@ -203,7 +237,7 @@ export const DEFAULT_RELAY = "https://national-rail-api.davwheat.dev";
 
 /**
  * The job's rail source from environment variables: the Rail Data Marketplace
- * (RDM_BOARD_URL, RDM_BOARD_KEY, optional RDM_SERVICE_URL, RDM_SERVICE_KEY) first when
+ * (RDM_BOARD_URL, RDM_BOARD_KEY: the "Live Departure Board - Staff Version" product) first when
  * set, then the relay (RAIL_BASE_URL, RAIL_API_KEY).
  */
 export function railFromEnv(env: Record<string, string | undefined> = process.env): RailSource {
@@ -212,8 +246,6 @@ export function railFromEnv(env: Record<string, string | undefined> = process.en
   const rdm = rdmSource({
     boardUrl: env.RDM_BOARD_URL,
     boardKey: env.RDM_BOARD_KEY,
-    serviceUrl: env.RDM_SERVICE_URL || undefined,
-    serviceKey: env.RDM_SERVICE_KEY || undefined,
   });
   return failoverSource(rdm, relay, (e) => console.warn(`rail: marketplace failed, using relay: ${String(e).slice(0, 200)}`));
 }

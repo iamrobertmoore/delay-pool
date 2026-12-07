@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import deps from "./fixtures/departures-whi-to-vic.json";
 import { encodeMarketName, parseMarketName, runDate } from "../src/market-name.js";
+import { decide } from "../src/outcome.js";
 import { darwinTime, failoverSource, huxleySource, railFromEnv, rdmSource, type RailSource } from "../src/darwin.js";
 import { londonToUnix } from "../src/time.js";
 
@@ -86,17 +87,34 @@ describe("rdmSource", () => {
     expect(seen[0]).toContain('"x-apikey":"bk"');
   });
 
-  it("uses the service product's own URL and key for a run ID", async () => {
+  it("finds a run on the detailed board at its departure time and keeps the leg", async () => {
     const seen: string[] = [];
-    const src = rdmSource({
-      boardUrl: "https://api.test/ldb",
-      boardKey: "bk",
-      serviceUrl: "https://api.test/svc",
-      serviceKey: "sk",
-      fetchImpl: fake({ "/svc/GetServiceDetailsByRID/202612078086164": { rid: "202612078086164", locations: [{ crs: "WHI" }] } }, seen),
-    });
-    expect((await src.service("202612078086164"))?.locations.length).toBe(1);
-    expect(seen[0]).toContain('"x-apikey":"sk"');
+    // Shape of the marketplace's reply for the 09:18 Whitstable to Victoria on 7 Dec 2026.
+    const detailed = {
+      trainServices: [
+        { rid: "202612078086999", std: "2026-12-07T09:20:00", isCancelled: false, subsequentLocations: [] },
+        {
+          rid: "202612078086142",
+          std: "2026-12-07T09:18:00",
+          atd: "2026-12-07T09:20:36",
+          sta: "2026-12-07T09:17:00",
+          ata: null,
+          isCancelled: false,
+          operatorCode: "SE",
+          subsequentLocations: [
+            { crs: "FAV", tiploc: "FAVRSHM", sta: "2026-12-07T09:26:00", ata: "2026-12-07T09:28:00", isCancelled: false },
+            { crs: "VIC", tiploc: "VICTRIE", sta: "2026-12-07T10:51:00", eta: null, ata: "2026-12-07T10:53:20", isCancelled: false },
+          ],
+        },
+      ],
+    };
+    const src = rdmSource({ boardUrl: "https://api.test/ldb", boardKey: "bk", fetchImpl: fake({ "/GetDepBoardWithDetails/WHI/20261207T091300?": detailed }, seen) });
+    const svc = await src.service("202612078086142", { from: "WHI", to: "VIC", std: "09:18" });
+    expect(seen[0]).toContain("filterCRS=VIC&filterType=to&timeOffset=0&timeWindow=30");
+    expect(svc?.locations.map((l) => l.crs)).toEqual(["WHI", "FAV", "VIC"]);
+    expect(decide({ from: "WHI", to: "VIC", thresholdMin: 5 }, svc!, 0)).toMatchObject({ kind: "on_time", delaySec: 140 });
+    expect(await src.service("202612078086777", { from: "WHI", to: "VIC", std: "09:18" })).toBeNull();
+    await expect(src.service("202612078086142")).rejects.toThrow("stations");
     await expect(src.departures("whi", "VIC", 0, 60)).rejects.toThrow();
   });
 
@@ -119,7 +137,7 @@ describe("failoverSource", () => {
     const relay = make({ departures: async () => [{ rid: "r" } as never], service: async () => svc });
     const src = failoverSource(down, relay, (e) => fails.push(e));
     expect((await src.departures("WHI", "VIC", 0, 60)).length).toBe(1);
-    expect(await src.service("202612078086164")).toBe(svc);
+    expect(await src.service("202612078086164", { from: "WHI", to: "VIC", std: "12:27" })).toBe(svc);
     expect(fails.length).toBe(2);
     expect(await failoverSource(make({}), relay).service("202612078086164")).toBe(svc);
   });
