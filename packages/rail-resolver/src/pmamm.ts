@@ -3,9 +3,10 @@
 // beside the settlement as a memo. Any pm-AMM market named with `encodeMarketName`
 // can be settled this way by whoever holds its authority key.
 
+import { createHash } from "node:crypto";
 import { ComputeBudgetProgram, PublicKey, TransactionInstruction } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
-import { PmAmmClient, randomU48, type MarketAccount } from "@pm-amm/sdk";
+import { PmAmmClient, type MarketAccount } from "@pm-amm/sdk";
 import { decide, evidence, type Outcome } from "./outcome.js";
 import { encodeMarketName, parseMarketName, runDate as runDateOf, type TrainMarketSpec } from "./market-name.js";
 import type { RailSource } from "./darwin.js";
@@ -193,6 +194,15 @@ export interface OpenedMarket {
 }
 
 /**
+ * Market ID for a market the job opens. With an hourly limit it names the n-th market in a
+ * direction's departure hour; without one, the train. Two job runs that race for the same
+ * slot derive the same market address, so the chain refuses the second.
+ */
+export function marketIdFor(authority: PublicKey, lockKey: string): number {
+  return createHash("sha256").update(`delay-pool|${authority.toBase58()}|${lockKey}`).digest().readUIntBE(0, 6);
+}
+
+/**
  * Open one market per upcoming train on each route. Trading closes at the train's
  * scheduled departure (`end_ts`), so nobody can buy once the train has left.
  */
@@ -237,17 +247,28 @@ export async function openMarkets(client: PmAmmClient, rail: RailSource, existin
       if (closesAt - now < minLead) { results.push({ spec, seedBps, closesAt, skipped: "departs too soon" }); continue; }
       if (opened >= o.maxNew) { results.push({ spec, seedBps, closesAt, skipped: "cap reached" }); continue; }
       opened++;
-      perSlot.set(sk, (perSlot.get(sk) ?? 0) + 1);
+      const nth = perSlot.get(sk) ?? 0;
+      perSlot.set(sk, nth + 1);
       if (o.dryRun) { results.push({ spec, seedBps, closesAt, skipped: "dry run" }); continue; }
 
-      const marketId = randomU48();
+      const marketId = marketIdFor(authority, o.perHour ? `${sk}|${nth}|${o.thresholdMin}` : key);
       const market = client.marketPda(marketId);
       const ixs = [
         ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }),
         await client.ix.initializeMarket({ authority, marketId, endTs: closesAt, name: encodeMarketName(spec), initialPriceBps: seedBps }),
         await client.ix.depositLiquidity({ signer: authority, market, amount: Math.round(o.liquidity * 1e6) }),
       ];
-      const signature = await client.sendIxs(ixs);
+      let signature: string;
+      try {
+        signature = await client.sendIxs(ixs);
+      } catch (e) {
+        // Another run opened this slot's market a moment ago: the address is taken.
+        if (await client.connection.getAccountInfo(market)) {
+          results.push({ spec, market: market.toBase58(), seedBps, closesAt, skipped: "slot opened by another run" });
+          continue;
+        }
+        throw e;
+      }
       have.add(key);
       // Announce the market in the register; retried once, and reported if it fails.
       let registered = false;

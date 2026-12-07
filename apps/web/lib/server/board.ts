@@ -143,11 +143,19 @@ async function readBoard(): Promise<{ at: number; board: Board; markets: TrainMa
       };
     }),
   );
-  rows.sort((a, b) => (a.date + a.std).localeCompare(b.date + b.std));
+  // Two job runs once raced and opened the same train twice (7 Dec, 18:25 from St Pancras);
+  // the job now refuses that. Show one row per train: the one holding more in its pool.
+  const byTrain = new Map<string, BoardRow>();
+  for (const r of rows) {
+    const k = `${r.rid}|${r.from}|${r.to}|${r.thresholdMin}`;
+    const had = byTrain.get(k);
+    if (!had || r.pool > had.pool) byTrain.set(k, r);
+  }
+  const shown = [...byTrain.values()].sort((a, b) => (a.date + a.std).localeCompare(b.date + b.std));
   const board: Board = {
     generatedAt: now,
     authority: authority().toBase58(),
-    rows,
+    rows: shown,
     stats: {
       markets: markets.length,
       settled: markets.filter((m) => m.account.resolved).length,
