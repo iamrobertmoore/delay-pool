@@ -6,6 +6,8 @@ Your train runs 5 minutes late, and your payout is ready on Solana minutes after
 
 **Live demo:** https://delay-pool.vercel.app (Solana devnet, play money; open it on a phone: no wallet, SOL or sign-up needed)
 
+**Video (2:29):** https://www.youtube.com/watch?v=znOGw0IjebQ
+
 Delay Pool sells cover on one named train: "the 07:42 Whitstable to Victoria arrives 5 minutes or more late". Each train is its own yes/no market on the pm-AMM. A settlement job reads the train's actual arrival time from National Rail's Darwin data, to the second, settles the market, and writes that arrival time on-chain in the same transaction. The payout is ready minutes after arrival and the app collects it into the holder's wallet. It runs on the Whitstable line in Kent on a schedule, and anyone can open cover on any other direct train in Great Britain from the board: pick two stations, tap a train, and its market opens there and then. A new route opens at 30¢ per $1 until it has a record of its own.
 
 Devnet demonstration. Not a regulated product and not available as a financial service.
@@ -52,7 +54,7 @@ A fixed premium has to be right before anyone buys. A train's chance of running 
 - **One operator key settles.** The resolver key opens and settles every market. The check is the evidence memo in the same transaction: the run ID, scheduled and actual arrival to the second, and the threshold. Anyone can check the arrival time on Realtime Trains (each settled train on the board links to it), and anyone with a free Rail Data Marketplace account can fetch the same Darwin record and replay the rule (`packages/rail-resolver/src/outcome.ts`). If the data is missing or contradictory the job does not settle; it reports `needs_review` and retries.
 - **No buying on a delay already forecast.** The board and the buy endpoint stop selling cover once live data forecasts the train 2 minutes late or more, or cancelled. A determined trader could still call the program directly before departure; a production version would have the program check a signed status from the resolver.
 - **Two routes to the same Darwin records.** The job reads Darwin's staff feed from the Rail Data Marketplace. If that call fails, it asks a public Darwin relay for the same run. Before switching on 7 December I ran both against every Whitstable to Victoria train that had arrived that morning: the same arrival times to the second, and the same verdicts.
-- **Devnet, play money, test wallets.** Every buyer so far is a test wallet. From 8 December one of them spends $1 on cover on every train the job opens, through the public Blink, and collects its payouts (`apps/web/scripts/test-buyer.mjs`), so each late train runs the whole path from cover to payout. The pool is down overall because the first trains opened at a placeholder 20 to 30% while 6 of the first 14 ran late; opening prices now come from that record. A real product would sell parametric cover through an authorised insurer partner, with this market as its pricing and settlement layer.
+- **Devnet, play money.** By 8 December: 102 train markets opened, 43 settled on-chain, 116 wallets given play money, 27 purchases from 16 wallets (about $42). Most early buyers were my own test wallets; parents on my line started using it on 8 December. Since the early hours of 8 December one test wallet has spent $1 on cover on every train the job opens, through the public Blink, and collected its payouts (`apps/web/scripts/test-buyer.mjs`), so each late train runs the whole path from cover to payout. The pool is down overall because the first trains opened at a placeholder 20 to 30% while 6 of the first 14 ran late; opening prices now come from that record. A real product would sell parametric cover through an authorised insurer partner, with this market as its pricing and settlement layer.
 
 ## The resolver is a reusable pm-AMM oracle adapter
 
@@ -64,7 +66,7 @@ const markets = await listTrainMarkets(client, authority);
 const results = await settleDue(client, railFromEnv(), markets);
 ```
 
-The settlement rule is a pure function (`decide`) tested against real Darwin records, including one from the 12:27 Whitstable to Victoria on 5 December 2026, which arrived 17 minutes 14 seconds late.
+The settlement rule is a pure function (`packages/rail-resolver/src/outcome.ts`) tested against real Darwin records, including one from the 12:27 Whitstable to Victoria on 5 December 2026, which arrived 17 minutes 14 seconds late.
 
 ## Why Solana: measured costs
 
