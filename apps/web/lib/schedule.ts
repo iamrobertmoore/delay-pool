@@ -21,8 +21,13 @@ export interface Slot {
   /** First and last minute of the departure hour slot, e.g. 17:00 and 17:59. */
   from: number;
   to: number;
-  /** About when its train opens for cover, minutes after midnight on the slot's day (may be negative: the evening before). */
+  /**
+   * When its train starts to open for cover, minutes after midnight on the slot's day (may be
+   * negative: the evening before). The train opens four hours before its own departure, so
+   * anywhere from `opensAt` to `opensBy`.
+   */
   opensAt: number;
+  opensBy: number;
 }
 
 export const hm = (min: number) => {
@@ -50,14 +55,15 @@ export function laterSlots(
     if (taken.has(h)) continue;
     if (to - now.minutes < MIN_LEAD_MIN) continue;
     const opensAt = from - LEAD_MIN;
-    if (opensAt < now.minutes - graceMin) continue;
-    out.push({ day: "today", from, to, opensAt });
+    const opensBy = to + 1 - LEAD_MIN;
+    if (opensBy < now.minutes - graceMin) continue;
+    out.push({ day: "today", from, to, opensAt, opensBy });
   }
   if (out.length) return out;
   // Nothing more today: the first slot tomorrow.
   const [ta] = coverWindow(dir, now.tomorrowWeekday);
   const h = Math.floor(ta / 60);
-  return [{ day: "tomorrow", from: ta, to: h * 60 + 59, opensAt: ta - LEAD_MIN }];
+  return [{ day: "tomorrow", from: ta, to: h * 60 + 59, opensAt: ta - LEAD_MIN, opensBy: h * 60 + 60 - LEAD_MIN }];
 }
 
 /** Now in the UK: minutes after midnight and whether today and tomorrow are weekdays. */

@@ -87,6 +87,19 @@ describe("rdmSource", () => {
     expect(seen[0]).toContain('"x-apikey":"bk"');
   });
 
+  it("looks further ahead by moving the board time, since the staff board ignores timeOffset", async () => {
+    const seen: string[] = [];
+    const src = rdmSource({
+      boardUrl: "https://api.test/ldb/LDBSVWS/api/20220120/",
+      boardKey: "bk",
+      fetchImpl: fake({ "/GetDepartureBoardByCRS/VIC/": board }, seen),
+      now: () => Date.UTC(2026, 11, 8, 13, 5, 0),
+    });
+    await src.departures("VIC", "WHI", 119, 120);
+    expect(seen[0]).toContain("/GetDepartureBoardByCRS/VIC/20261208T150400?");
+    expect(seen[0]).toContain("timeOffset=0&timeWindow=120");
+  });
+
   it("finds a run on the detailed board at its departure time and keeps the leg", async () => {
     const seen: string[] = [];
     // Shape of the marketplace's reply for the 09:18 Whitstable to Victoria on 7 Dec 2026.

@@ -171,8 +171,10 @@ export function rdmSource(opts: RdmOptions): RailSource {
       checkCrs(to);
       const off = clamp(offsetMin, -120, 119);
       const win = clamp(windowMin, 1, 120);
-      const q = `numRows=50&filterCRS=${to}&filterType=to&timeOffset=${off}&timeWindow=${win}`;
-      return mapBoard(await get(opts.boardUrl, opts.boardKey, `/GetDepartureBoardByCRS/${from}/${darwinTime(now())}?${q}`));
+      // The staff board ignores timeOffset (seen 8 Dec 2026: offsets 0, 60 and 119 gave the
+      // same trains), so the offset goes into the board time itself.
+      const q = `numRows=50&filterCRS=${to}&filterType=to&timeOffset=0&timeWindow=${win}`;
+      return mapBoard(await get(opts.boardUrl, opts.boardKey, `/GetDepartureBoardByCRS/${from}/${darwinTime(now() + off * 60_000)}?${q}`));
     },
     async service(rid, hint) {
       checkRid(rid);

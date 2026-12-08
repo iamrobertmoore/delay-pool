@@ -55,14 +55,23 @@ export function BoardApp({ initial }: { initial: Board | null }) {
   const [dateLine, setDateLine] = useState("");
   const [showEarlier, setShowEarlier] = useState(false);
   const [funding, setFunding] = useState(false);
+  // Why the $10 of play money did not arrive, when it did not.
+  const [fundErr, setFundErr] = useState<string | null>(null);
   const [quoteErr, setQuoteErr] = useState<string | null>(null);
   const claiming = useRef(new Set<string>());
-  const slipRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
   const tapped = useRef(false);
   const [slipInView, setSlipInView] = useState(true);
   // Trains opened on request here, shown until the board (cached for a few seconds) lists them.
   const [extraRows, setExtraRows] = useState<BoardRow[]>([]);
+  const [isPhone, setIsPhone] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 959px)");
+    const on = () => setIsPhone(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
 
   // Board, refreshed every 15 s.
   const loadBoard = useCallback(async () => {
@@ -90,12 +99,21 @@ export function BoardApp({ initial }: { initial: Board | null }) {
     const w = burnerWallet();
     setWallet(w);
     setPaid(paidRecords());
+    askStarter(w.publicKey.toBase58());
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Ask for the $10 of play money. The server sends it only to a wallet holding under $1. */
+  function askStarter(addr: string) {
     setFunding(true);
-    fetch("/api/starter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: w.publicKey.toBase58() }) })
-      .then((r) => r.json())
-      .then((b: { funded?: boolean }) => { if (!b.funded) setFunding(false); })
-      .catch(() => setFunding(false));
-  }, []);
+    setFundErr(null);
+    fetch("/api/starter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: addr }) })
+      .then(async (r) => {
+        const b = (await r.json().catch(() => ({}))) as { funded?: boolean; error?: string };
+        if (!r.ok) throw new Error(r.status === 429 ? "Lots of people are asking for play money right now." : b.error ?? "The top-up did not go through.");
+        if (!b.funded) setFunding(false);
+      })
+      .catch((e: Error) => { setFunding(false); setFundErr(e.message || "The top-up did not go through."); });
+  }
 
   const loadMe = useCallback(async () => {
     if (!wallet) return;
@@ -111,9 +129,9 @@ export function BoardApp({ initial }: { initial: Board | null }) {
   // While the play money is on its way, check every 2 s rather than every 15 s.
   useEffect(() => {
     if (!funding) return;
-    if (me && me.usdc >= 1) { setFunding(false); return; }
+    if (me && me.usdc >= 1) { setFunding(false); setFundErr(null); return; }
     const id = setInterval(loadMe, 2_000);
-    const stop = setTimeout(() => setFunding(false), 30_000);
+    const stop = setTimeout(() => { setFunding(false); setFundErr("The play money has not arrived yet."); }, 45_000);
     return () => { clearInterval(id); clearTimeout(stop); };
   }, [funding, me, loadMe]);
 
@@ -140,14 +158,16 @@ export function BoardApp({ initial }: { initial: Board | null }) {
   }, [me, wallet, loadMe]);
 
   // On a phone the slip sits below the trains; until it scrolls into view, a bar at the
-  // bottom of the screen carries the same button.
-  useEffect(() => {
-    const el = slipRef.current;
+  // bottom of the screen carries the same button. A callback ref, because the slip moves
+  // when a train from "Cover another train" is picked.
+  const slipIo = useRef<IntersectionObserver | null>(null);
+  const slipRef = useCallback((el: HTMLDivElement | null) => {
+    slipIo.current?.disconnect();
+    slipIo.current = null;
     if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([e]) => setSlipInView(!!e?.isIntersecting), { rootMargin: "0px 0px -40px 0px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [board === null]); // eslint-disable-line react-hooks/exhaustive-deps
+    slipIo.current = new IntersectionObserver(([e]) => setSlipInView(!!e?.isIntersecting), { rootMargin: "0px 0px -40px 0px" });
+    slipIo.current.observe(el);
+  }, []);
 
   const today = ukToday();
   const boardRows = useMemo(() => {
@@ -285,11 +305,111 @@ export function BoardApp({ initial }: { initial: Board | null }) {
     try {
       const w = await solflareWallet();
       setWallet(w);
-      fetch("/api/starter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: w.publicKey.toBase58() }) }).then(() => loadMe()).catch(() => {});
+      askStarter(w.publicKey.toBase58());
     } catch (e) {
       setMsg({ kind: "err", text: `Solflare: ${(e as Error).message}` });
     } finally { setBusy(null); }
   }
+
+  // On a phone, a train picked under "Cover another train" gets its slip right below that
+  // list, next to the tapped train, rather than back up beside the Whitstable board.
+  const slipBelow = isPhone && !!sel && !isWhitstable(sel);
+  const slip = sel ? (
+        <section className="panel" aria-live="polite" ref={panelRef}>
+          <h2>
+            {sel.std} {shortStation(sel.fromName)} to {shortStation(sel.toName)}
+            {sel.live?.sta ? `, due ${sel.live.sta}` : ""}
+          </h2>
+          {sel.state === "open" && (
+            <>
+              <p>
+                If it arrives {sel.live?.sta ? <b>{plusMinutes(sel.live.sta, sel.thresholdMin)} or later</b> : <b>{sel.thresholdMin} min late or more</b>}, or is cancelled, your payout is ready minutes after it gets in, and this page collects it into your wallet whenever it is open. Cover closes as it leaves at {sel.std}, or earlier if live data forecasts a delay.
+              </p>
+              {sel.live?.status && <p className="note">Live: {sel.live.status}</p>}
+              {board && (() => {
+                const rec = isWhitstable(sel) ? (sel.from === "WHI" ? board.stats.record.up : board.stats.record.down) : board.stats.record.routes?.[`${sel.from}>${sel.to}`];
+                if (!isWhitstable(sel) && !rec?.n)
+                  return <p className="note">New route on this board: it opened at {cents(sel.openPrice ?? 0.3)}, the starting price until the route has a record of its own.</p>;
+                return rec && rec.n > 0 ? (
+                  <p className="note">
+                    {isWhitstable(sel) ? "Trains this way" : "This route"} on this board: late {rec.late} of {rec.n}.{sel.openPrice != null && <> This train opened at {cents(sel.openPrice)}.</>}
+                  </p>
+                ) : null;
+              })()}
+              <div ref={slipRef}>
+              <div className="amounts" role="group" aria-label="Cover amount">
+                {AMOUNTS.map((a) => (
+                  <button key={a} aria-pressed={amount === a} onClick={() => setAmount(a)}>{money(a)}</button>
+                ))}
+              </div>
+              {funding && (!me || me.usdc < amount) ? (
+                <button className="cta waiting" disabled>Adding $10 of play money...</button>
+              ) : (
+                <button className="cta" onClick={buy} disabled={!!busy || !me || me.usdc < amount}>
+                  {busy === "buy"
+                    ? "Covering..."
+                    : quote && quote.market === sel.market
+                      ? `Cover for ${money(amount)}, pays ${money(quote.yesOut)}`
+                      : estimate
+                        ? `Cover for ${money(amount)}, pays about ${money(estimate)}`
+                        : `Cover for ${money(amount)}`}
+                </button>
+              )}
+              </div>
+              {quoteErr && <p className="err">{quoteErr}</p>}
+              {!funding && me && me.usdc < amount && (
+                me.usdc < 1 ? (
+                  <p className="note" role="status">
+                    {fundErr ?? "Your wallet is empty."} <button className="linkish" onClick={() => wallet && askStarter(wallet.publicKey.toBase58())}>Add $10 of play money</button>
+                  </p>
+                ) : (
+                  <p className="note">Your wallet has {money(me.usdc)}; pick a smaller amount.</p>
+                )
+              )}
+            </>
+          )}
+          {sel.state === "closed" && (
+            <p>
+              {sel.suspended
+                ? `Cover closed early: ${sel.live?.cancelled ? "live data shows it cancelled" : `live data already forecasts it ${sel.live?.delayMin} min late`}, so cover on a delay everyone can see is no longer sold. It still settles from the actual arrival time.`
+                : `Departed. ${sel.live?.status ?? "Waiting for arrival."} Settles from the actual arrival time.`}
+            </p>
+          )}
+          {(sel.state === "late" || sel.state === "on_time") && (
+            <>
+              <p>{sel.state === "late" ? (wasCancelled(sel.settlement?.memo) ? "Cancelled. " : "Arrived late. ") : "Arrived on time. "}{outcomeLine(sel)}</p>
+              {sel.settlement && (
+                <p className="note">
+                  On-chain record: {sel.settlement.memo.replace(/^DelayPool /, "")}{" "}
+                  <a href={explorerTx(sel.settlement.signature)} target="_blank" rel="noreferrer">View settlement</a>. Check the arrival yourself on{" "}
+                  <a href={realtimeTrains(sel)} target="_blank" rel="noreferrer">Realtime Trains</a>, a free site built on the same National Rail data.
+                </p>
+              )}
+            </>
+          )}
+          {position && position.yes > 0 && sel.state !== "late" && (
+            <p className="note">Your cover on this train: <b>pays {money(position.yes)}</b>{sel.state === "on_time" ? " (not paid: it ran on time)" : ""}.</p>
+          )}
+          {position?.claimable && wallet?.kind === "solflare" && (
+            <button className="cta" onClick={() => collect(sel.market, position.yes)} disabled={!!busy}>Collect {money(position.yes)}</button>
+          )}
+          {paid[sel.market] && (
+            <p className="ok">You were paid {money(paid[sel.market]!.amount)}. <a href={explorerTx(paid[sel.market]!.signature)} target="_blank" rel="noreferrer">View payment</a></p>
+          )}
+          {msg && (
+            <p className={msg.kind}>
+              {msg.text} {msg.sig && <a href={explorerTx(msg.sig)} target="_blank" rel="noreferrer">View transaction</a>}
+            </p>
+          )}
+          {!openHere && slots[0] && isWhitstable(sel) && (
+            <p className="note">
+              {anyOpen ? `Nothing open ${activeTab === "up" ? "to London" : "home"} right now; the other direction has trains open.` : "No train is open for cover right now."} The next one opens{" "}
+              {slots[0].day === "tomorrow" ? "tomorrow " : ""}between <b className="num">{hm(slots[0].opensAt)}</b> and <b className="num">{hm(slots[0].opensBy)}</b>.
+            </p>
+          )}
+          <p className="note">Delay Repay: from <b>15 min</b>, by claim form with ticket evidence. Delay Pool: from <b>{sel.thresholdMin} min</b>, minutes after arrival, nothing to fill in.</p>
+        </section>
+  ) : null;
 
   return (
     <main className="shell">
@@ -348,7 +468,7 @@ export function BoardApp({ initial }: { initial: Board | null }) {
               {slots.map((s) => (
                 <li key={`${s.day}${s.from}`}>
                   <span className="num">{hm(s.from)} to {hm(s.to)}</span>
-                  <span>{s.opensAt <= ukNow().minutes && s.day === "today" ? "Opening now" : <>Cover opens <b className="num">{hm(s.opensAt)}</b></>}</span>
+                  <span>{s.opensAt <= ukNow().minutes && s.day === "today" ? <>Cover opens by <b className="num">{hm(s.opensBy)}</b></> : <>Cover opens <b className="num">{hm(s.opensAt)}</b> to <b className="num">{hm(s.opensBy)}</b></>}</span>
                 </li>
               ))}
             </ul>
@@ -383,101 +503,14 @@ export function BoardApp({ initial }: { initial: Board | null }) {
           <h2>{activeTab === "up" ? "To London" : "Home to Whitstable"}: nothing open yet</h2>
           {slots[0] && (
             <p>
-              The next train {activeTab === "up" ? "to London" : "home"} opens for cover {slots[0].day === "tomorrow" ? "tomorrow " : ""}at about <b className="num">{hm(slots[0].opensAt)}</b>,
-              for a departure between {hm(slots[0].from)} and {hm(slots[0].to)}. Come back then, or try the other direction.
+              The next train {activeTab === "up" ? "to London" : "home"} opens for cover {slots[0].day === "tomorrow" ? "tomorrow " : ""}between <b className="num">{hm(slots[0].opensAt)}</b> and <b className="num">{hm(slots[0].opensBy)}</b>,
+              four hours before it leaves, for a departure between {hm(slots[0].from)} and {hm(slots[0].to)}. Come back then, or try the other direction.
             </p>
           )}
           <p className="note">Delay Repay: from <b>15 min</b>, by claim form with ticket evidence. Delay Pool: from <b>5 min</b>, minutes after arrival, nothing to fill in.</p>
         </section>
       )}
-      {sel && (
-        <section className="panel" aria-live="polite" ref={panelRef}>
-          <h2>
-            {sel.std} {shortStation(sel.fromName)} to {shortStation(sel.toName)}
-            {sel.live?.sta ? `, due ${sel.live.sta}` : ""}
-          </h2>
-          {sel.state === "open" && (
-            <>
-              <p>
-                If it arrives {sel.live?.sta ? <b>{plusMinutes(sel.live.sta, sel.thresholdMin)} or later</b> : <b>{sel.thresholdMin} min late or more</b>}, or is cancelled, your payout is ready minutes after it gets in, and this page collects it into your wallet whenever it is open. Cover closes as it leaves at {sel.std}, or earlier if live data forecasts a delay.
-              </p>
-              {sel.live?.status && <p className="note">Live: {sel.live.status}</p>}
-              {board && (() => {
-                const rec = isWhitstable(sel) ? (sel.from === "WHI" ? board.stats.record.up : board.stats.record.down) : board.stats.record.routes?.[`${sel.from}>${sel.to}`];
-                if (!isWhitstable(sel) && !rec?.n)
-                  return <p className="note">New route on this board: it opened at {cents(sel.openPrice ?? 0.3)}, the starting price until the route has a record of its own.</p>;
-                return rec && rec.n > 0 ? (
-                  <p className="note">
-                    {isWhitstable(sel) ? "Trains this way" : "This route"} on this board: late {rec.late} of {rec.n}.{sel.openPrice != null && <> This train opened at {cents(sel.openPrice)}.</>}
-                  </p>
-                ) : null;
-              })()}
-              <div ref={slipRef}>
-              <div className="amounts" role="group" aria-label="Cover amount">
-                {AMOUNTS.map((a) => (
-                  <button key={a} aria-pressed={amount === a} onClick={() => setAmount(a)}>{money(a)}</button>
-                ))}
-              </div>
-              {funding && (!me || me.usdc < amount) ? (
-                <button className="cta waiting" disabled>Adding $10 of play money...</button>
-              ) : (
-                <button className="cta" onClick={buy} disabled={!!busy || !me || me.usdc < amount}>
-                  {busy === "buy"
-                    ? "Covering..."
-                    : quote && quote.market === sel.market
-                      ? `Cover for ${money(amount)}, pays ${money(quote.yesOut)}`
-                      : estimate
-                        ? `Cover for ${money(amount)}, pays about ${money(estimate)}`
-                        : `Cover for ${money(amount)}`}
-                </button>
-              )}
-              </div>
-              {quoteErr && <p className="err">{quoteErr}</p>}
-              {!funding && me && me.usdc < amount && <p className="note">Your wallet has {money(me.usdc)}; pick a smaller amount.</p>}
-            </>
-          )}
-          {sel.state === "closed" && (
-            <p>
-              {sel.suspended
-                ? `Cover closed early: ${sel.live?.cancelled ? "live data shows it cancelled" : `live data already forecasts it ${sel.live?.delayMin} min late`}, so cover on a delay everyone can see is no longer sold. It still settles from the actual arrival time.`
-                : `Departed. ${sel.live?.status ?? "Waiting for arrival."} Settles from the actual arrival time.`}
-            </p>
-          )}
-          {(sel.state === "late" || sel.state === "on_time") && (
-            <>
-              <p>{sel.state === "late" ? (wasCancelled(sel.settlement?.memo) ? "Cancelled. " : "Arrived late. ") : "Arrived on time. "}{outcomeLine(sel)}</p>
-              {sel.settlement && (
-                <p className="note">
-                  On-chain record: {sel.settlement.memo.replace(/^DelayPool /, "")}{" "}
-                  <a href={explorerTx(sel.settlement.signature)} target="_blank" rel="noreferrer">View settlement</a>. Check the arrival yourself on{" "}
-                  <a href={realtimeTrains(sel)} target="_blank" rel="noreferrer">Realtime Trains</a>, a free site built on the same National Rail data.
-                </p>
-              )}
-            </>
-          )}
-          {position && position.yes > 0 && sel.state !== "late" && (
-            <p className="note">Your cover on this train: <b>pays {money(position.yes)}</b>{sel.state === "on_time" ? " (not paid: it ran on time)" : ""}.</p>
-          )}
-          {position?.claimable && wallet?.kind === "solflare" && (
-            <button className="cta" onClick={() => collect(sel.market, position.yes)} disabled={!!busy}>Collect {money(position.yes)}</button>
-          )}
-          {paid[sel.market] && (
-            <p className="ok">You were paid {money(paid[sel.market]!.amount)}. <a href={explorerTx(paid[sel.market]!.signature)} target="_blank" rel="noreferrer">View payment</a></p>
-          )}
-          {msg && (
-            <p className={msg.kind}>
-              {msg.text} {msg.sig && <a href={explorerTx(msg.sig)} target="_blank" rel="noreferrer">View transaction</a>}
-            </p>
-          )}
-          {!openHere && slots[0] && isWhitstable(sel) && (
-            <p className="note">
-              {anyOpen ? `Nothing open ${activeTab === "up" ? "to London" : "home"} right now; the other direction has trains open.` : "No train is open for cover right now."} The next one opens{" "}
-              {slots[0].day === "tomorrow" ? "tomorrow " : ""}at about <b className="num">{hm(slots[0].opensAt)}</b>.
-            </p>
-          )}
-          <p className="note">Delay Repay: from <b>15 min</b>, by claim form with ticket evidence. Delay Pool: from <b>{sel.thresholdMin} min</b>, minutes after arrival, nothing to fill in.</p>
-        </section>
-      )}
+      {!slipBelow && slip}
       <p className="legal">Devnet demonstration. Not a regulated product and not available as a financial service.</p>
       </aside>
 
@@ -489,6 +522,7 @@ export function BoardApp({ initial }: { initial: Board | null }) {
           selected={selected}
           onSelect={(m) => { tapped.current = true; setSelected(m); }}
           onOpened={(row) => setExtraRows((xs) => [...xs.filter((x) => x.market !== row.market), row])}
+          slip={slipBelow ? slip : null}
         >
           {otherToday.length > 0 && (
             <div className="covered">

@@ -19,13 +19,18 @@ describe("cover opening times", () => {
 
   it("lists homebound hours with their opening time on a weekday morning", () => {
     const slots = laterSlots("down", { minutes: 9 * 60 + 15, weekday: true, tomorrowWeekday: true }, new Set());
-    expect(slots.map((s) => `${hm(s.from)}-${hm(s.to)} opens ${hm(s.opensAt)}`)).toEqual([
-      "16:00-16:59 opens 12:00",
-      "17:00-17:59 opens 13:00",
-      "18:00-18:59 opens 14:00",
-      "19:00-19:59 opens 15:00",
-      "20:00-20:59 opens 16:00",
+    expect(slots.map((s) => `${hm(s.from)}-${hm(s.to)} opens ${hm(s.opensAt)}-${hm(s.opensBy)}`)).toEqual([
+      "16:00-16:59 opens 12:00-13:00",
+      "17:00-17:59 opens 13:00-14:00",
+      "18:00-18:59 opens 14:00-15:00",
+      "19:00-19:59 opens 15:00-16:00",
+      "20:00-20:59 opens 16:00-17:00",
     ]);
+  });
+
+  it("keeps an hour listed until its last train could have opened (8 Dec: 13:05, the 17:00 hour not yet open)", () => {
+    const slots = laterSlots("down", { minutes: 13 * 60 + 5, weekday: true, tomorrowWeekday: true }, new Set([16]));
+    expect(slots[0]).toMatchObject({ from: 17 * 60, opensAt: 13 * 60, opensBy: 14 * 60 });
   });
 
   it("drops hours that already have cover, and hours whose opening passed long ago", () => {

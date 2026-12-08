@@ -37,7 +37,12 @@ export const POST = handle(async (req: Request) => {
   const seed = seedPriceBps(found.board.stats.record.routes?.[`${from}>${to}`] ?? { late: 0, n: 0 });
   const r = await openOne(chain().client, v.spec, v.closesAt, seed, LIQUIDITY, marketIdFor(authority(), trainKey(v.spec)));
   console.log(`open on request: ${from}>${to} ${v.spec.std} ${rid} -> ${r.market} ${r.skipped ?? r.signature}`);
-  const fresh = await getBoard(true);
-  const row = fresh.board.rows.find((x) => x.market === r.market);
+  // The new market can take a moment to show in the program's account list; the page needs
+  // its row to show the slip, so read again a couple of times before giving up.
+  let row;
+  for (let i = 0; i < 3 && !row; i++) {
+    if (i) await new Promise((ok) => setTimeout(ok, 1500));
+    row = (await getBoard(true)).board.rows.find((x) => x.market === r.market);
+  }
   return json({ market: r.market, row, signature: r.signature });
 });

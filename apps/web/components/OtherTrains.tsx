@@ -25,12 +25,15 @@ export function OtherTrains({
   selected,
   onSelect,
   onOpened,
+  slip,
   children,
 }: {
   board: Board;
   selected: string | null;
   onSelect: (market: string) => void;
   onOpened: (row: BoardRow) => void;
+  /** The cover slip, shown under this list on a phone when one of its trains is picked. */
+  slip?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const [from, setFrom] = useState<string | null>(null);
@@ -86,8 +89,12 @@ export function OtherTrains({
       const res = await fetch("/api/open", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ from, to, rid: t.rid }) });
       const body = (await res.json()) as { market?: string; row?: BoardRow; error?: string };
       if (!res.ok || !body.market) throw new Error(body.error ?? "Could not open this train.");
+      const market = body.market;
+      // Mark the train open in this list straight away, so it never reads "Tap to open" again
+      // while the list refreshes.
+      setReply((r) => r && { ...r, trains: r.trains.map((x) => (x.rid === t.rid ? { ...x, market, state: "open", price: body.row?.price ?? x.price } : x)) });
       if (body.row) onOpened(body.row);
-      onSelect(body.market);
+      onSelect(market);
       load(from, to, true);
     } catch (e) {
       setErr((e as Error).message);
@@ -130,7 +137,7 @@ export function OtherTrains({
             const status = opening === t.rid
               ? "Opening cover on this train..."
               : t.market
-                ? t.state === "open" ? "Open for cover" : t.state === "closed" ? "Cover closed" : "Settled"
+                ? t.state === "open" ? (selected === t.market ? "Cover open: pick an amount below" : "Open for cover") : t.state === "closed" ? "Cover closed" : "Settled"
                 : t.reason
                   ? shortReason(t.reason)
                   : `Tap to open cover${t.platform ? `, platform ${t.platform}` : ""}`;
@@ -158,6 +165,7 @@ export function OtherTrains({
           )}
         </div>
       )}
+      {slip}
       {cap && (
         <p className="note">
           {left > 0
