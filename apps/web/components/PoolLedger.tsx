@@ -17,6 +17,8 @@ export function PoolLedger({ board }: { board: Board | null }) {
     return () => clearInterval(id);
   }, []);
 
+  // Trains nobody bought cover on put in and got back the same amount: one line for all of them.
+  const quiet = ledger ? ledger.results.filter((r) => Math.abs(r.net) < 0.005) : [];
   return (
     <section className="how" aria-label="The pool">
       <h2>The pool</h2>
@@ -31,7 +33,7 @@ export function PoolLedger({ board }: { board: Board | null }) {
             <tr><th scope="col">Train</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Result</th></tr>
           </thead>
           <tbody>
-            {ledger.results.map((r) => (
+            {ledger.results.filter((r) => Math.abs(r.net) >= 0.005).map((r) => (
               <tr key={r.signature}>
                 <td>
                   <a href={explorer("tx", r.signature)} target="_blank" rel="noreferrer">
@@ -43,6 +45,14 @@ export function PoolLedger({ board }: { board: Board | null }) {
                 <td>{signed(r.net)}</td>
               </tr>
             ))}
+            {quiet.length > 0 && (
+              <tr className="quiet">
+                <td>{quiet.length} more trains where nobody bought cover</td>
+                <td>{money(quiet.reduce((s, r) => s + r.deposited, 0))}</td>
+                <td>{money(quiet.reduce((s, r) => s + r.returned, 0))}</td>
+                <td>{signed(0)}</td>
+              </tr>
+            )}
           </tbody>
           <tfoot>
             <tr>

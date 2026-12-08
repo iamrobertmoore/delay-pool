@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Review round 3 fixes: the board's totals now come from every settlement and pool memo since 5 December, so they agree with the pool ledger (43 opened, 39 settled, 10 late, 3 paid out; before, it counted only markets in the register, which starts on 6 December, and said 1 paid out). The ledger shows the 7 December 18:25 once and folds trains where nobody bought cover into one line. Each settled train links to Realtime Trains so anyone can check the arrival. README: headline states the outcome, the first payout links the claim transaction where the wallet received $4.61, "anyone can check" now says how, and why Solana gives the card-fee comparison (49/49 tests).
 - Test buyer: a devnet test wallet buys $1 of cover on each train as it opens, through the public Blink, and collects its payouts, so a late train ends in a real payout on the board. Disclosed in the README.
 - The PAID line under the board always points to the latest payout, from any day, with a link to its settlement, and a cancelled train reads as cancelled rather than late; before, it only looked at today and yesterday, so a quiet day left the board with no payout to show (48/48 tests).
 - One market per train, even when two job runs overlap: the market ID is derived from the departure hour it fills, so a second run trying to open the same slot finds the address taken and stands down. On 7 December the local scheduler and the GitHub schedule ran seven seconds apart and both opened the 18:25 from St Pancras; the board now shows that train once (48/48 tests).

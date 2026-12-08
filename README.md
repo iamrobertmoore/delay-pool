@@ -2,21 +2,21 @@
 
 ![A yellow departures board with a price beside each train; yesterday's 16:20 from St Pancras carries a red LATE: PAID stamp, and picking a train and an amount shows what the cover pays](docs/demo.gif)
 
-Cover on your train for pennies. If it runs 5 minutes late, you are paid minutes after it arrives, with no claim form.
+Your train runs 5 minutes late, and your payout is ready on Solana minutes after it arrives. No claim form. Cover costs 20 to 40¢ for each $1 it pays.
 
-**Live demo:** https://delay-pool.vercel.app (Solana devnet, play money)
+**Live demo:** https://delay-pool.vercel.app (Solana devnet, play money; open it on a phone: no wallet, SOL or sign-up needed)
 
-Delay Pool sells cover on one named train: "the 07:42 Whitstable to Victoria arrives 5 minutes or more late". Each train is its own yes/no market on the pm-AMM. A settlement job reads the train's actual arrival time from National Rail's Darwin data, to the second, settles the market, and writes the evidence on-chain beside the settlement. The payout is ready minutes after arrival and the app collects it into the holder's wallet. It runs on the Whitstable line in Kent today. The job takes any route and any Darwin run ID, so the same markets extend to any train National Rail's data covers; only this line has run so far.
+Delay Pool sells cover on one named train: "the 07:42 Whitstable to Victoria arrives 5 minutes or more late". Each train is its own yes/no market on the pm-AMM. A settlement job reads the train's actual arrival time from National Rail's Darwin data, to the second, settles the market, and writes that arrival time on-chain in the same transaction. The payout is ready minutes after arrival and the app collects it into the holder's wallet. It runs on the Whitstable line in Kent today. The job takes any route and any Darwin run ID, so the same markets extend to any train National Rail's data covers; only this line has run so far.
 
 Devnet demonstration. Not a regulated product and not available as a financial service.
 
-**First live payout, 5 December 2026.** The 15:27 Whitstable to Victoria was due at 16:51 and arrived at 17:04:35, 13 minutes 35 seconds late. The job settled its market at 17:05:34 ([settlement](https://explorer.solana.com/tx/bGg2hss6JZwodFKxbyY5xVALKqHJ4jbCSzMBECbcrFrw78AfTonAYx8Mx6EgeVou8fYtdqC9NujGtVG6Pw9K2Se?cluster=devnet)), 59 seconds after arrival. A test wallet that paid $1 for cover was paid $4.61. That train's pool put in $50.00 and got back $43.29 ([pool result](https://explorer.solana.com/tx/2G23rajXtQ5sxfzVxZ7MQ6xVmNyudgt4yRHCCbFTpLS5uyeL6VsDk2XLurLBUsdLCzdsj516hVVugbmJP8QZdAcN?cluster=devnet)).
+**First live payout, 5 December 2026.** The 15:27 Whitstable to Victoria was due at 16:51 and arrived at 17:04:35, 13 minutes 35 seconds late. The job settled its market at 17:05:34 ([settlement](https://explorer.solana.com/tx/bGg2hss6JZwodFKxbyY5xVALKqHJ4jbCSzMBECbcrFrw78AfTonAYx8Mx6EgeVou8fYtdqC9NujGtVG6Pw9K2Se?cluster=devnet)), 59 seconds after arrival. A test wallet that paid $1 for cover was paid $4.61 ([payout](https://explorer.solana.com/tx/4Q1tvzPcFEZ34C9vrTLj4yoTT139xECRR11se5SNWEgkPWW3fqRyaTTS3KvFFfnFpWzHjDwZrS4HR9awLDiwxbPj?cluster=devnet)). That train's pool put in $50.00 and got back $43.29 ([pool result](https://explorer.solana.com/tx/2G23rajXtQ5sxfzVxZ7MQ6xVmNyudgt4yRHCCbFTpLS5uyeL6VsDk2XLurLBUsdLCzdsj516hVVugbmJP8QZdAcN?cluster=devnet)).
 
 ## Judge path (2 minutes)
 
 1. Open https://delay-pool.vercel.app on a phone. You get an in-browser wallet with $10 of devnet play money. It needs no SOL: my server pays every network fee.
-2. The board shows today's covered trains with a price each: "35¢ pays $1" means a dollar of cover costs 35 cents. Each new train opens near the rate trains in its direction have run late on the board (shrunk towards 30% while the record is short, kept between 15% and 60%), and buyers move it from there. The slip shows both the record and the price the train opened at. Cover closes at departure, or earlier once live data forecasts a delay. Tap a train, pick an amount, tap **Cover**. The button shows exactly what you get, quoted by simulating the transaction.
-3. Rows that have arrived show the result. Tap one: the panel shows the arrival time and threshold as written on-chain, with a link to the settlement transaction.
+2. The board shows today's covered trains with a price each: "26¢ pays $1" means each 26¢ you spend pays $1 if the train is 5 minutes late or cancelled. Each new train opens near the rate trains in its direction have run late on the board (shrunk towards 30% while the record is short, kept between 15% and 60%), and buyers move it from there. The slip shows both the record and the price the train opened at. Cover closes at departure, or earlier once live data forecasts a delay. Tap a train, pick an amount, tap **Cover**. The button shows exactly what you get, quoted by simulating the transaction.
+3. Rows that have arrived show the result. Tap one: the panel shows the arrival time and threshold as written on-chain, with a link to the settlement transaction and one to the same train on Realtime Trains, a free public site built on National Rail's data, so you can check the arrival yourself.
 4. Scroll to **The pool** for the other side: what each train's pool put in, got back and its net result, read from on-chain memos.
 5. Prefer your own wallet? "Use Solflare instead" connects Solflare on devnet.
 6. Or cover a train from a Blink: the Solana Action at `solana-action:https://delay-pool.vercel.app/api/actions/cover` offers the next open train with $1, $2 and $5 buttons. A wallet with no play money gets its stake in the same transaction, and my key pays the fee, so a brand-new devnet wallet can cover a train in one signature (`apps/web/scripts/action-smoke.mjs` does exactly that against the live site).
@@ -31,7 +31,7 @@ Delay Pool is a top-up, not a replacement: Delay Repay pays nothing for the 5 to
 |---|---|---|
 | Costs | nothing extra: it comes with the ticket | the cover price, 20 to 40¢ per $1 it pays |
 | Pays from | [15 minutes late](https://www.southeasternrailway.co.uk/delay-repay) | 5 minutes late, or cancelled |
-| Paid | after a claim is submitted and checked | minutes after arrival |
+| Paid | after a claim is submitted and checked | payout ready minutes after arrival |
 | You do | fill in a claim with ticket evidence | open the app (it collects the payout); Solflare users tap Collect |
 
 ## How it works
@@ -44,14 +44,14 @@ Delay Pool is a top-up, not a replacement: Delay Repay pays nothing for the 5 to
 
 ## Why a pm-AMM, not a fixed premium
 
-A fixed premium has to be right before anyone buys. A train's chance of running late changes through the day: an incoming service running behind, a signal failure up the line, a wet Monday. The pm-AMM lets the price move with buying, and it is built for outcomes that expire: in its design (the pm-AMM paper by Moallemi and Robinson, 2024), liquidity shrinks with the square root of the time left, so the pool's expected loss to better-informed buyers stays even right up to departure instead of piling up in the last minutes, when people on the platform know most. Each market closes at departure, which is exactly that fixed-expiry shape. I seed the opening price from the late rate measured so far; buyers move it from there.
+A fixed premium has to be right before anyone buys. A train's chance of running late differs by train, direction and day, and my record is still short. The pm-AMM opens each train at the measured late rate and lets buyers move the price from there. Cover stops once live data forecasts a delay, so the price carries what people expect before a delay is on the board, not the delay itself. And the pm-AMM is built for outcomes that expire: in its design (the pm-AMM paper by Moallemi and Robinson, 2024), liquidity shrinks with the square root of the time left, so the pool's expected loss to better-informed buyers stays even right up to departure instead of piling up in the last minutes, when people on the platform know most. Each market closes at departure, which is exactly that fixed-expiry shape. I seed the opening price from the late rate measured so far; buyers move it from there.
 
 ## Trust model and limits
 
-- **One operator key settles.** The resolver key opens and settles every market. The check is the evidence memo in the same transaction: the run ID, scheduled and actual arrival to the second, and the threshold. Anyone can look the run ID up in Darwin and replay the rule (`packages/rail-resolver/src/outcome.ts`). If the data is missing or contradictory the job does not settle; it reports `needs_review` and retries.
+- **One operator key settles.** The resolver key opens and settles every market. The check is the evidence memo in the same transaction: the run ID, scheduled and actual arrival to the second, and the threshold. Anyone can check the arrival time on Realtime Trains (each settled train on the board links to it), and anyone with a free Rail Data Marketplace account can fetch the same Darwin record and replay the rule (`packages/rail-resolver/src/outcome.ts`). If the data is missing or contradictory the job does not settle; it reports `needs_review` and retries.
 - **No buying on a delay already forecast.** The board and the buy endpoint stop selling cover once live data forecasts the train 2 minutes late or more, or cancelled. A determined trader could still call the program directly before departure; a production version would have the program check a signed status from the resolver.
 - **Two routes to the same Darwin records.** The job reads Darwin's staff feed from the Rail Data Marketplace. If that call fails, it asks a public Darwin relay for the same run. Before switching on 7 December I ran both against every Whitstable to Victoria train that had arrived that morning: the same arrival times to the second, and the same verdicts.
-- **Devnet, play money, test wallets.** Every buyer so far is a test wallet. From 8 December one of them buys $1 of cover on every train the job opens, through the public Blink, and collects its payouts (`apps/web/scripts/test-buyer.mjs`), so each late train runs the whole path from cover to payout. The pool is down overall because the first trains opened at a placeholder 20 to 30% while 6 of the first 14 ran late; opening prices now come from that record. A real product would sell parametric cover through an authorised insurer partner, with this market as its pricing and settlement layer.
+- **Devnet, play money, test wallets.** Every buyer so far is a test wallet. From 8 December one of them spends $1 on cover on every train the job opens, through the public Blink, and collects its payouts (`apps/web/scripts/test-buyer.mjs`), so each late train runs the whole path from cover to payout. The pool is down overall because the first trains opened at a placeholder 20 to 30% while 6 of the first 14 ran late; opening prices now come from that record. A real product would sell parametric cover through an authorised insurer partner, with this market as its pricing and settlement layer.
 
 ## The resolver is a reusable pm-AMM oracle adapter
 
@@ -74,7 +74,7 @@ The settlement rule is a pure function (`decide`) tested against real Darwin rec
 | Collect a payout | 0.000005 SOL | about 1 s |
 | Open a train's market | 0.028 SOL, mostly token metadata the pm-AMM program always creates | about 1 s |
 
-Settling and paying are fractions of a cent, so the job settles every covered train on the line. Opening a market costs more, so I open markets only for the trains commuters actually ride.
+Settling and paying are fractions of a cent, so the job settles every covered train on the line. That is what makes cover this small possible at all: a 26¢ purchase can't sensibly be taken by card, where a UK card payment through Stripe costs 1.5% plus 20p ([pricing](https://stripe.com/gb/pricing)). Here a purchase costs about 0.00001 SOL, and my server pays it. Opening a market costs more, so I open markets only for the trains commuters actually ride.
 
 ## Repository
 

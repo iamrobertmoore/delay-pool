@@ -13,13 +13,22 @@ const out = (body: PoolLedger) => NextResponse.json(body, { headers: { "cache-co
 
 export const GET = handle(async () => {
   if (memo && Date.now() - memo.at < 60_000) return out(memo.body);
-  let results;
+  let results: Awaited<ReturnType<typeof poolResults>>;
   try {
     results = await poolResults(chain().client, authority());
   } catch (e) {
     if (memo) return out(memo.body);
     throw e;
   }
+  // One row per train. On 7 December two job runs opened the 18:25 from St Pancras twice;
+  // its two pools are shown together.
+  const byTrain = new Map<string, (typeof results)[number]>();
+  for (const r of results) {
+    const k = `${r.from}>${r.to} ${r.rid}`;
+    const had = byTrain.get(k);
+    byTrain.set(k, had ? { ...had, deposited: had.deposited + r.deposited, returned: had.returned + r.returned, net: had.net + r.net } : r);
+  }
+  results = [...byTrain.values()];
   const deposited = results.reduce((s, r) => s + r.deposited, 0);
   const net = results.reduce((s, r) => s + r.net, 0);
   const body: PoolLedger = {
@@ -28,7 +37,7 @@ export const GET = handle(async () => {
     deposited,
     net,
     returnPct: deposited > 0 ? (net / deposited) * 100 : 0,
-    results: results.slice(0, 40),
+    results: results.slice(0, 60),
   };
   memo = { at: Date.now(), body };
   return out(body);

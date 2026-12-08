@@ -3,6 +3,7 @@ import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { i80f48ToNumber, priceFromReserves } from "@pm-amm/sdk/math";
 import { decide, isSet, lateRecords, londonToUnix, recentTrainMarkets, runDate, settlementKey, type AuthorityLog, type TrainMarket } from "@delay-pool/rail-resolver";
 import { authority, chain } from "./chain";
+import { countsOf } from "../counts";
 import { STATIONS, type Board, type BoardRow } from "../types";
 
 const TTL_MS = 20_000;
@@ -157,6 +158,7 @@ async function readBoard(): Promise<{ at: number; board: Board; markets: TrainMa
     .filter((m) => m.account.resolved && m.account.winningSide === 1 && coverOf(m) === "held")
     .sort((a, b) => b.account.endTs.toNumber() - a.account.endTs.toNumber())[0];
   const paidSettlement = paid ? await settlementOf(paid, log) : undefined;
+  const record = lateRecords(log?.settlements.values() ?? []);
   const board: Board = {
     generatedAt: now,
     authority: authority().toBase58(),
@@ -171,14 +173,7 @@ async function readBoard(): Promise<{ at: number; board: Board; markets: TrainMa
       memo: paidSettlement?.memo,
       signature: paidSettlement?.signature,
     },
-    stats: {
-      markets: markets.length,
-      settled: markets.filter((m) => m.account.resolved).length,
-      late: markets.filter((m) => m.account.resolved && m.account.winningSide === 1).length,
-      paid: markets.filter((m) => m.account.resolved && m.account.winningSide === 1 && coverOf(m) === "held").length,
-      openPool: rows.filter((r) => r.state === "open").reduce((s, r) => s + r.pool, 0),
-      record: lateRecords(log?.settlements.values() ?? []),
-    },
+    stats: { ...countsOf(markets, log), openPool: rows.filter((r) => r.state === "open").reduce((s, r) => s + r.pool, 0), record },
   };
   memo = { at: Date.now(), board, markets };
   return memo;

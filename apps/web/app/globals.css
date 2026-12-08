@@ -173,3 +173,4 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.ledger tr.quiet td { color: var(--ink-2); font-style: italic; }

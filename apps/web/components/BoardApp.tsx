@@ -8,6 +8,9 @@ import { hm, laterSlots, ukNow } from "@/lib/schedule";
 
 const AMOUNTS = [0.5, 1, 2];
 const explorerTx = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
+/** Realtime Trains, a free public site built on the same National Rail data: the train's run, to check the arrival. */
+const realtimeTrains = (r: { from: string; to: string; date: string; std: string }) =>
+  `https://www.realtimetrains.co.uk/search/detailed/gb-nr:${r.from}/to/gb-nr:${r.to}/${r.date}/${r.std.replace(":", "")}`;
 
 function ukClock() {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" }).format(new Date());
@@ -428,11 +431,12 @@ export function BoardApp({ initial }: { initial: Board | null }) {
           )}
           {(sel.state === "late" || sel.state === "on_time") && (
             <>
-              <p>{sel.state === "late" ? "Arrived late. " : "Arrived on time. "}{outcomeLine(sel)}</p>
+              <p>{sel.state === "late" ? (wasCancelled(sel.settlement?.memo) ? "Cancelled. " : "Arrived late. ") : "Arrived on time. "}{outcomeLine(sel)}</p>
               {sel.settlement && (
                 <p className="note">
                   On-chain record: {sel.settlement.memo.replace(/^DelayPool /, "")}{" "}
-                  <a href={explorerTx(sel.settlement.signature)} target="_blank" rel="noreferrer">View settlement</a>
+                  <a href={explorerTx(sel.settlement.signature)} target="_blank" rel="noreferrer">View settlement</a>. Check the arrival yourself on{" "}
+                  <a href={realtimeTrains(sel)} target="_blank" rel="noreferrer">Realtime Trains</a>, a free site built on the same National Rail data.
                 </p>
               )}
             </>
@@ -489,23 +493,23 @@ export function BoardApp({ initial }: { initial: Board | null }) {
       <section className="how" aria-label="How it works">
         <h2>How it works</h2>
         <p>
-          Each train is its own market on Solana. The price is what a dollar of cover costs: at <b>35¢</b>, a dollar of cover costs 35¢ and pays $1 if the train arrives 5
+          Each train is its own market on Solana. The price is what each $1 of payout costs: at <b>26¢</b>, every 26¢ you spend pays $1 if the train arrives 5
           minutes late or more, or is cancelled. Each new train opens near the rate trains in its direction have run late on this board, and buyers move it from there.
           {board && board.stats.record.up.n + board.stats.record.down.n > 0 && (
             <> So far: to London, late {board.stats.record.up.late} of {board.stats.record.up.n}; home, late {board.stats.record.down.late} of {board.stats.record.down.n}.</>
           )}
         </p>
         <p>The other side is a pool. Liquidity providers fund each train and keep the cover when trains run on time. Half of the 2% fee on every purchase goes to the market creator.</p>
-        <p>A settlement job reads the actual arrival time from National Rail&apos;s live data, to the second, and settles the market with that evidence written on-chain beside it. Your wallet is paid within minutes of arrival.</p>
+        <p>A settlement job reads the actual arrival time from National Rail&apos;s live data, to the second, and settles the market with that evidence written on-chain beside it. The payout is ready within minutes of arrival, and this page collects it into your wallet.</p>
         {board && board.stats.markets > 0 && (
           <p>
-            So far: <b>{board.stats.markets} trains opened for cover</b>, {board.stats.settled} settled, {board.stats.late} ran late, and{" "}
-            {board.stats.paid === 1 ? "1 of those paid out" : `${board.stats.paid} of those paid out`} to people holding cover. On the others nobody had bought cover, so
-            nothing was paid.
+            Since 5 December: <b>{board.stats.markets} trains opened for cover</b>, {board.stats.settled} settled, {board.stats.late} ran late or were cancelled, and{" "}
+            {board.stats.paid === 1 ? "1 of those paid out" : `${board.stats.paid} of those paid out`} to wallets holding cover. On the other late trains nobody held cover, so
+            nothing was paid. Every buyer so far is one of my test wallets; from 8 December one of them spends $1 on cover on every train.
             {board.stats.openPool > 0 && <> {money(board.stats.openPool)} sits in today&apos;s open pools.</>}
           </p>
         )}
-        <p>Why Solana: settling a train and paying everyone costs a fraction of a cent and takes about a second. Opening a train&apos;s market costs about 0.028 SOL once, so only the trains commuters actually ride get one.</p>
+        <p>Why Solana: settling a train and paying everyone costs a fraction of a cent and takes about a second. A 26¢ purchase can&apos;t sensibly be taken by card, where a UK card payment costs 20p or more in fees; here it costs about 0.00001 SOL, and my server pays it. Opening a train&apos;s market costs about 0.028 SOL once, so only the trains commuters actually ride get one.</p>
       </section>
 
       <PoolLedger board={board} />
