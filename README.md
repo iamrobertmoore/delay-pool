@@ -2,11 +2,11 @@
 
 ![A yellow departures board with a price beside each train; yesterday's 16:20 from St Pancras carries a red LATE: PAID stamp, and picking a train and an amount shows what the cover pays](docs/demo.gif)
 
-Your train runs 5 minutes late, and your payout is ready on Solana minutes after it arrives. No claim form. Cover costs 20 to 40¢ for each $1 it pays.
+Your train runs 5 minutes late, and your payout is ready on Solana minutes after it arrives. No claim form. Any train in Great Britain. Cover costs 20 to 40¢ for each $1 it pays.
 
 **Live demo:** https://delay-pool.vercel.app (Solana devnet, play money; open it on a phone: no wallet, SOL or sign-up needed)
 
-Delay Pool sells cover on one named train: "the 07:42 Whitstable to Victoria arrives 5 minutes or more late". Each train is its own yes/no market on the pm-AMM. A settlement job reads the train's actual arrival time from National Rail's Darwin data, to the second, settles the market, and writes that arrival time on-chain in the same transaction. The payout is ready minutes after arrival and the app collects it into the holder's wallet. It runs on the Whitstable line in Kent today. The job takes any route and any Darwin run ID, so the same markets extend to any train National Rail's data covers; only this line has run so far.
+Delay Pool sells cover on one named train: "the 07:42 Whitstable to Victoria arrives 5 minutes or more late". Each train is its own yes/no market on the pm-AMM. A settlement job reads the train's actual arrival time from National Rail's Darwin data, to the second, settles the market, and writes that arrival time on-chain in the same transaction. The payout is ready minutes after arrival and the app collects it into the holder's wallet. It runs on the Whitstable line in Kent on a schedule, and anyone can open cover on any other direct train in Great Britain from the board: pick two stations, tap a train, and its market opens there and then. A new route opens at 30¢ per $1 until it has a record of its own.
 
 Devnet demonstration. Not a regulated product and not available as a financial service.
 
@@ -17,9 +17,10 @@ Devnet demonstration. Not a regulated product and not available as a financial s
 1. Open https://delay-pool.vercel.app on a phone. You get an in-browser wallet with $10 of devnet play money. It needs no SOL: my server pays every network fee.
 2. The board shows today's covered trains with a price each: "26¢ pays $1" means each 26¢ you spend pays $1 if the train is 5 minutes late or cancelled. Each new train opens near the rate trains in its direction have run late on the board (shrunk towards 30% while the record is short, kept between 15% and 60%), and buyers move it from there. The slip shows both the record and the price the train opened at. Cover closes at departure, or earlier once live data forecasts a delay. Tap a train, pick an amount, tap **Cover**. The button shows exactly what you get, quoted by simulating the transaction.
 3. Rows that have arrived show the result. Tap one: the panel shows the arrival time and threshold as written on-chain, with a link to the settlement transaction and one to the same train on Realtime Trains, a free public site built on National Rail's data, so you can check the arrival yourself.
-4. Scroll to **The pool** for the other side: what each train's pool put in, got back and its net result, read from on-chain memos.
-5. Prefer your own wallet? "Use Solflare instead" connects Solflare on devnet.
-6. Or cover a train from a Blink: the Solana Action at `solana-action:https://delay-pool.vercel.app/api/actions/cover` offers the next open train with $1, $2 and $5 buttons. A wallet with no play money gets its stake in the same transaction, and my key pays the fee, so a brand-new devnet wallet can cover a train in one signature (`apps/web/scripts/action-smoke.mjs` does exactly that against the live site).
+4. Under **Cover another train**, type any two stations in Great Britain. The next direct trains appear with a price each; tap one and its market opens there and then, in the same slip.
+5. Scroll to **The pool** for the other side: what each train's pool put in, got back and its net result, read from on-chain memos.
+6. Prefer your own wallet? "Use Solflare instead" connects Solflare on devnet.
+7. Or cover a train from a Blink: the Solana Action at `solana-action:https://delay-pool.vercel.app/api/actions/cover` offers the next open train with $1, $2 and $5 buttons. A wallet with no play money gets its stake in the same transaction, and my key pays the fee, so a brand-new devnet wallet can cover a train in one signature (`apps/web/scripts/action-smoke.mjs` does exactly that against the live site).
 
 Markets open from the live board up to four hours before departure, one train each way per hour in commuter time (weekdays 05:30 to 10:00 to London and 16:00 to 21:00 home; 08:00 to 20:00 at weekends). At night the board may be empty until the first morning trains enter the four-hour window; yesterday's results stay visible.
 
@@ -74,7 +75,7 @@ The settlement rule is a pure function (`decide`) tested against real Darwin rec
 | Collect a payout | 0.000005 SOL | about 1 s |
 | Open a train's market | 0.028 SOL, mostly token metadata the pm-AMM program always creates | about 1 s |
 
-Settling and paying are fractions of a cent, so the job settles every covered train on the line. That is what makes cover this small possible at all: a 26¢ purchase can't sensibly be taken by card, where a UK card payment through Stripe costs 1.5% plus 20p ([pricing](https://stripe.com/gb/pricing)). Here a purchase costs about 0.00001 SOL, and my server pays it. Opening a market costs more, so I open markets only for the trains commuters actually ride.
+Settling and paying are fractions of a cent, so the job settles every covered train, wherever it runs. That is what makes cover this small possible at all: a 26¢ purchase can't sensibly be taken by card, where a UK card payment through Stripe costs 1.5% plus 20p ([pricing](https://stripe.com/gb/pricing)). Here a purchase costs about 0.00001 SOL, and my server pays it. Opening a market costs more, so a train gets a market when Whitstable commuters ride it or when someone asks for it, up to 40 a day.
 
 ## Repository
 

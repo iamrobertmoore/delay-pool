@@ -40,7 +40,7 @@ export async function GET(req: Request) {
         icon,
         title: "Delay Pool: cover on your train",
         description:
-          "No train is open for cover right now. Cover opens up to four hours before departure for commuter trains on the Whitstable line. Solana devnet, play money.",
+          "No train is open for cover right now. Cover opens up to four hours before departure for commuter trains on the Whitstable line, and any other direct train opens on delay-pool.vercel.app. Solana devnet, play money.",
         label: "No train open",
         disabled: true,
       });
