@@ -1,10 +1,12 @@
 import "server-only";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { i80f48ToNumber, priceFromReserves } from "@pm-amm/sdk/math";
-import { decide, isSet, lateRecords, londonToUnix, recentTrainMarkets, runDate, settlementKey, type AuthorityLog, type TrainMarket } from "@delay-pool/rail-resolver";
+import { decide, isSet, lateRecords, londonToUnix, recentTrainMarkets, routeRecords, runDate, settlementKey, type AuthorityLog, type TrainMarket } from "@delay-pool/rail-resolver";
 import { authority, chain } from "./chain";
 import { countsOf } from "../counts";
-import { STATIONS, type Board, type BoardRow } from "../types";
+import { type Board, type BoardRow } from "../types";
+import { stationName } from "../stations";
+import { anyTrainEnabled, dailyCap, openedOnRequestToday } from "./anytrain";
 
 const TTL_MS = 20_000;
 /** Forecast delay, in minutes, at which cover stops being sold before departure. */
@@ -93,7 +95,18 @@ export async function getBoard(force = false): Promise<{ board: Board; markets: 
   }
 }
 
-async function readBoard(): Promise<{ at: number; board: Board; markets: TrainMarket[] }> {
+/**
+ * A fresh read for a market this instance has not seen (a train opened on request a
+ * moment ago, on another instance). At most one forced read every 5 s.
+ */
+let lastForced = 0;
+export async function getBoardFresh(): Promise<{ board: Board; markets: TrainMarket[] }> {
+  if (Date.now() - lastForced < 5_000) return getBoard();
+  lastForced = Date.now();
+  return getBoard(true);
+}
+
+async function readBoard():Promise<{ at: number; board: Board; markets: TrainMarket[] }> {
   const { conn, client } = chain();
   const now = Math.floor(Date.now() / 1000);
   const { markets, log } = await recentTrainMarkets(client, authority(), 0);
@@ -126,8 +139,8 @@ async function readBoard(): Promise<{ at: number; board: Board; markets: TrainMa
         market: m.address.toBase58(),
         from: m.spec.from,
         to: m.spec.to,
-        fromName: STATIONS[m.spec.from] ?? m.spec.from,
-        toName: STATIONS[m.spec.to] ?? m.spec.to,
+        fromName: stationName(m.spec.from),
+        toName: stationName(m.spec.to),
         std: m.spec.std,
         date: runDate(m.spec.rid),
         rid: m.spec.rid,
@@ -158,7 +171,7 @@ async function readBoard(): Promise<{ at: number; board: Board; markets: TrainMa
     .filter((m) => m.account.resolved && m.account.winningSide === 1 && coverOf(m) === "held")
     .sort((a, b) => b.account.endTs.toNumber() - a.account.endTs.toNumber())[0];
   const paidSettlement = paid ? await settlementOf(paid, log) : undefined;
-  const record = lateRecords(log?.settlements.values() ?? []);
+  const record = { ...lateRecords(log?.settlements.values() ?? []), routes: routeRecords(log?.settlements.values() ?? []) };
   const board: Board = {
     generatedAt: now,
     authority: authority().toBase58(),
@@ -166,14 +179,15 @@ async function readBoard(): Promise<{ at: number; board: Board; markets: TrainMa
     lastPayout: paid && {
       from: paid.spec.from,
       to: paid.spec.to,
-      fromName: STATIONS[paid.spec.from] ?? paid.spec.from,
-      toName: STATIONS[paid.spec.to] ?? paid.spec.to,
+      fromName: stationName(paid.spec.from),
+      toName: stationName(paid.spec.to),
       std: paid.spec.std,
       date: runDate(paid.spec.rid),
       memo: paidSettlement?.memo,
       signature: paidSettlement?.signature,
     },
     stats: { ...countsOf(markets, log), openPool: rows.filter((r) => r.state === "open").reduce((s, r) => s + r.pool, 0), record },
+    anyTrain: anyTrainEnabled() ? { dailyCap: dailyCap(), openedToday: openedOnRequestToday(markets) } : undefined,
   };
   memo = { at: Date.now(), board, markets };
   return memo;

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import type { Board, PoolLedger as Ledger } from "@/lib/types";
 import { money, shortStation } from "@/lib/format";
-import { STATIONS } from "@/lib/types";
+import { stationName } from "@/lib/stations";
 
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "-" : ""}${money(Math.abs(n))}`;
 const explorer = (kind: "tx" | "address", id: string) => `https://explorer.solana.com/${kind}/${id}?cluster=devnet`;
@@ -37,7 +37,7 @@ export function PoolLedger({ board }: { board: Board | null }) {
               <tr key={r.signature}>
                 <td>
                   <a href={explorer("tx", r.signature)} target="_blank" rel="noreferrer">
-                    {r.rid.slice(6, 8)}/{r.rid.slice(4, 6)} {r.std} {shortStation(STATIONS[r.to === "WHI" ? r.from : r.to] ?? r.to)}
+                    {r.rid.slice(6, 8)}/{r.rid.slice(4, 6)} {r.std} {shortStation(stationName(r.to === "WHI" ? r.from : r.to))}
                   </a>
                 </td>
                 <td>{money(r.deposited)}</td>

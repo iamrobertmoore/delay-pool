@@ -1,16 +1,17 @@
 import { PublicKey } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
-import { getBoard } from "@/lib/server/board";
+import { getBoard, getBoardFresh } from "@/lib/server/board";
 import { USDC, chain } from "@/lib/server/chain";
 import { buildBuy } from "@/lib/server/tx";
 import { actionError, actionJson, actionOptions } from "@/lib/server/actions";
 import { limit } from "@/lib/server/http";
-import { STATIONS, type BoardRow } from "@/lib/types";
+import type { BoardRow } from "@/lib/types";
+import { stationName } from "@/lib/stations";
 
 export const dynamic = "force-dynamic";
 
 const AMOUNTS = [1, 2, 5];
-const short = (crs: string) => (STATIONS[crs] ?? crs).replace(/^London /, "");
+const short = (crs: string) => stationName(crs).replace(/^London /, "");
 const cents = (p: number) => `${Math.round(p * 100)}¢`;
 
 /** The train this Blink covers: the one asked for, or the next open train to London, else home. */
@@ -18,7 +19,11 @@ async function pick(url: URL): Promise<BoardRow | null> {
   const { board } = await getBoard();
   const open = board.rows.filter((r) => r.state === "open");
   const want = url.searchParams.get("market");
-  if (want) return open.find((r) => r.market === want) ?? null;
+  if (want) {
+    // A train opened on request a moment ago may not be in this instance's cached board yet.
+    const hit = open.find((r) => r.market === want) ?? (board.rows.some((r) => r.market === want) ? null : (await getBoardFresh()).board.rows.find((r) => r.market === want && r.state === "open"));
+    return hit ?? null;
+  }
   return open.find((r) => r.from === "WHI") ?? open[0] ?? null;
 }
 

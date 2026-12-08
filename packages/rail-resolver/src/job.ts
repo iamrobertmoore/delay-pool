@@ -5,7 +5,7 @@
 import type { PmAmmClient } from "@pm-amm/sdk";
 import type { RailSource } from "./darwin.js";
 import { openMarkets, recentTrainMarkets, settleDue, sweepPool, type OpenedMarket, type Settlement } from "./pmamm.js";
-import { WHITSTABLE_ROUTES, commuterTrains, lateRecords, seedPriceBps } from "./policy.js";
+import { WHITSTABLE_ROUTES, commuterTrains, isWhitstableRoute, lateRecords, seedPriceBps } from "./policy.js";
 import { runDate } from "./market-name.js";
 
 export interface TickOptions {
@@ -87,7 +87,8 @@ export async function runTick(client: PmAmmClient, rail: RailSource, o: TickOpti
     // Price each new train from how often trains in its direction have actually run late.
     const records = lateRecords(now.log?.settlements.values() ?? []);
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date());
-    const openedToday = markets.filter((m) => runDate(m.spec.rid) === today).length;
+    // Trains opened on request have their own daily cap; this one is the job's.
+    const openedToday = markets.filter((m) => runDate(m.spec.rid) === today && isWhitstableRoute(m.spec)).length;
     const room = Math.max(0, (o.maxPerDay ?? 20) - openedToday);
     opened = await openMarkets(client, rail, markets, {
       routes: WHITSTABLE_ROUTES,

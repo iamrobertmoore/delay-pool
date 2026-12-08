@@ -174,3 +174,33 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 .ledger tr.quiet td { color: var(--ink-2); font-style: italic; }
+
+/* Cover another train: two station fields on the poster, then that route's departures. */
+.other .pick { display: grid; grid-template-columns: minmax(0, 1fr) 46px; grid-template-rows: auto auto; gap: 10px; align-items: end; margin-top: 4px; }
+.other .pick .field:first-child { grid-column: 1; grid-row: 1; }
+.other .pick .field:last-child { grid-column: 1; grid-row: 2; }
+.swap { grid-column: 2; grid-row: 1 / span 2; align-self: center; width: 46px; height: 46px; margin-top: 18px; display: grid; place-items: center; background: transparent; border: 2px solid var(--ink); border-radius: 6px; color: var(--ink); transition: background-color .2s cubic-bezier(.16,1,.3,1); }
+.swap:hover:not(:disabled) { background: rgba(17,17,17,.07); }
+.field { position: relative; min-width: 0; }
+.field label { display: block; font: 800 11px/1 var(--type); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+.field input { width: 100%; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: 6px; padding: 11px 12px; font: 700 17px/1.2 var(--type); caret-color: var(--red); }
+.field input::placeholder { color: var(--faded); font-weight: 500; }
+.field input:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
+.field ul { position: absolute; z-index: 6; left: 0; right: 0; top: 100%; margin-top: 4px; list-style: none; padding: 4px 0; background: var(--paper); border: 2px solid var(--ink); border-radius: 6px; box-shadow: 0 10px 24px -6px rgba(17,17,17,.28); max-height: 300px; overflow-y: auto; }
+.field li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 12px; font-weight: 700; font-size: 16px; cursor: pointer; color: var(--ink); }
+.field li span { font: 800 11.5px/1 var(--type); letter-spacing: .08em; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.field li[aria-selected="true"] { background: var(--ink); color: var(--on-ink); }
+.field li[aria-selected="true"] span { color: var(--on-ink-2); }
+.other .offered { margin-top: 2px; }
+.other .offered .row:disabled { opacity: 1; cursor: default; }
+.other .offered .row:disabled:hover { background: transparent; }
+.other .note { color: var(--ink-2); font-size: 13.5px; margin-top: 0; }
+.other .err { margin-top: 0; }
+.other .empty { padding: 16px 0; }
+.covered { margin-top: 8px; }
+.covered h3 { font: 800 15px/1.2 var(--type); text-transform: uppercase; letter-spacing: .01em; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
+@media (min-width: 960px) {
+  .other .pick { grid-template-columns: minmax(0, 1fr) 46px minmax(0, 1fr); grid-template-rows: auto; }
+  .other .pick .field:last-child { grid-column: 3; grid-row: 1; }
+  .swap { grid-row: 1; margin-top: 0; align-self: end; transform: rotate(90deg); }
+}

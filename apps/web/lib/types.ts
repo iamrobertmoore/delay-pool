@@ -49,7 +49,48 @@ export interface Board {
   rows: BoardRow[];
   /** The most recent train that ran late while someone held cover, from any day. */
   lastPayout?: { from: string; to: string; fromName: string; toName: string; std: string; date: string; memo?: string; signature?: string };
-  stats: { markets: number; settled: number; late: number; paid: number; openPool: number; record: { up: LateRecord; down: LateRecord } };
+  stats: {
+    markets: number;
+    settled: number;
+    late: number;
+    paid: number;
+    openPool: number;
+    /** Whitstable directions, plus every route that has settled, keyed "FROM>TO". */
+    record: { up: LateRecord; down: LateRecord; routes?: Record<string, LateRecord> };
+  };
+  /** Cover on any train, opened on request: present when switched on. */
+  anyTrain?: { dailyCap: number; openedToday: number };
+}
+
+/** A direct train between two stations, as offered for cover on request. */
+export interface OfferedTrain {
+  rid: string;
+  /** "HH:MM", UK local. */
+  std: string;
+  date: string;
+  closesAt: number;
+  platform?: string | null;
+  /** Forecast minutes late at departure, when Darwin has one. */
+  forecastLate: number;
+  /** Its market, when one is already open. */
+  market?: string;
+  state?: RowState;
+  /** Price of $1 of cover now, or the price it would open at. */
+  price: number | null;
+  /** Why it cannot be opened, when it cannot. */
+  reason?: string;
+}
+
+export interface TrainsReply {
+  from: string;
+  to: string;
+  fromName: string;
+  toName: string;
+  /** This route's own record, when it has one. */
+  record?: LateRecord;
+  /** The opening price for a train on this route, 0..1. */
+  opensAt: number;
+  trains: OfferedTrain[];
 }
 
 export interface Position {

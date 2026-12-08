@@ -4,6 +4,7 @@ import type { Board, BoardRow, Me } from "@/lib/types";
 import { burnerWallet, paidRecords, savePaid, signAndSend, solflareWallet, type AppWallet, type PaidRecord } from "@/lib/client/wallet";
 import { cents, friendly, money, plusMinutes, shortStation } from "@/lib/format";
 import { PoolLedger } from "./PoolLedger";
+import { OtherTrains } from "./OtherTrains";
 import { hm, laterSlots, ukNow } from "@/lib/schedule";
 
 const AMOUNTS = [0.5, 1, 2];
@@ -25,6 +26,9 @@ function ukToday(offsetDays = 0) {
 interface Quote { tx: string; yesOut: number; amountIn: number; at: number; market: string }
 
 const FEE = 0.02;
+/** The scheduled Whitstable routes; every other train on the board was opened on request. */
+const WHITSTABLE = new Set(["WHI>VIC", "WHI>STP", "VIC>WHI", "STP>WHI"]);
+const isWhitstable = (r: { from: string; to: string }) => WHITSTABLE.has(`${r.from}>${r.to}`);
 /** "arrived 14:08:14 (+17m14s)" -> 17 */
 const lateMinutes = (memo?: string) => Number(memo?.match(/\(\+(\d+)m/)?.[1] ?? NaN);
 const wasCancelled = (memo?: string) => !!memo && /cancelled/.test(memo);
@@ -57,6 +61,8 @@ export function BoardApp({ initial }: { initial: Board | null }) {
   const panelRef = useRef<HTMLElement | null>(null);
   const tapped = useRef(false);
   const [slipInView, setSlipInView] = useState(true);
+  // Trains opened on request here, shown until the board (cached for a few seconds) lists them.
+  const [extraRows, setExtraRows] = useState<BoardRow[]>([]);
 
   // Board, refreshed every 15 s.
   const loadBoard = useCallback(async () => {
@@ -144,10 +150,16 @@ export function BoardApp({ initial }: { initial: Board | null }) {
   }, [board === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const today = ukToday();
-  const rowsToday = useMemo(() => (board?.rows ?? []).filter((r) => r.date === today), [board, today]);
-  const rowsYesterday = useMemo(() => (board?.rows ?? []).filter((r) => r.date === ukToday(-1)), [board]);
-  const up = rowsToday.filter((r) => r.from === "WHI");
-  const down = rowsToday.filter((r) => r.to === "WHI");
+  const boardRows = useMemo(() => {
+    const rs = board?.rows ?? [];
+    const extra = extraRows.filter((x) => !rs.some((r) => r.market === x.market));
+    return extra.length ? [...rs, ...extra] : rs;
+  }, [board, extraRows]);
+  const rowsToday = useMemo(() => boardRows.filter((r) => r.date === today), [boardRows, today]);
+  const rowsYesterday = useMemo(() => boardRows.filter((r) => r.date === ukToday(-1)), [boardRows]);
+  const up = rowsToday.filter((r) => isWhitstable(r) && r.from === "WHI");
+  const down = rowsToday.filter((r) => isWhitstable(r) && r.to === "WHI");
+  const otherToday = rowsToday.filter((r) => !isWhitstable(r));
   const activeTab = tab ?? (down.some((r) => r.state === "open") && !up.some((r) => r.state === "open") ? "down" : up.length || !down.length ? "up" : "down");
   const tabRows = activeTab === "up" ? up : down;
   // The latest settled train anywhere feeds the ticker line under the board. The board
@@ -175,7 +187,7 @@ export function BoardApp({ initial }: { initial: Board | null }) {
   // With nothing open (overnight, between peaks) the panel shows the latest settled train
   // and its on-chain record, rather than standing empty.
   const anyOpen = (board?.rows ?? []).some((r) => r.state === "open");
-  const sel = tabRows.find((r) => r.market === selected) ?? tabRows.find((r) => r.state === "open") ?? latestHere ?? null;
+  const sel = boardRows.find((r) => r.market === selected) ?? tabRows.find((r) => r.state === "open") ?? latestHere ?? null;
   // When the next trains in this direction open for cover: one train an hour, four hours ahead.
   const slots = useMemo(() => {
     if (!board || !clock) return [];
@@ -391,10 +403,12 @@ export function BoardApp({ initial }: { initial: Board | null }) {
               </p>
               {sel.live?.status && <p className="note">Live: {sel.live.status}</p>}
               {board && (() => {
-                const rec = sel.from === "WHI" ? board.stats.record.up : board.stats.record.down;
-                return rec.n > 0 ? (
+                const rec = isWhitstable(sel) ? (sel.from === "WHI" ? board.stats.record.up : board.stats.record.down) : board.stats.record.routes?.[`${sel.from}>${sel.to}`];
+                if (!isWhitstable(sel) && !rec?.n)
+                  return <p className="note">New route on this board: it opened at {cents(sel.openPrice ?? 0.3)}, the starting price until the route has a record of its own.</p>;
+                return rec && rec.n > 0 ? (
                   <p className="note">
-                    Trains this way on this board: late {rec.late} of {rec.n}.{sel.openPrice != null && <> This train opened at {cents(sel.openPrice)}.</>}
+                    {isWhitstable(sel) ? "Trains this way" : "This route"} on this board: late {rec.late} of {rec.n}.{sel.openPrice != null && <> This train opened at {cents(sel.openPrice)}.</>}
                   </p>
                 ) : null;
               })()}
@@ -455,7 +469,7 @@ export function BoardApp({ initial }: { initial: Board | null }) {
               {msg.text} {msg.sig && <a href={explorerTx(msg.sig)} target="_blank" rel="noreferrer">View transaction</a>}
             </p>
           )}
-          {!openHere && slots[0] && (
+          {!openHere && slots[0] && isWhitstable(sel) && (
             <p className="note">
               {anyOpen ? `Nothing open ${activeTab === "up" ? "to London" : "home"} right now; the other direction has trains open.` : "No train is open for cover right now."} The next one opens{" "}
               {slots[0].day === "tomorrow" ? "tomorrow " : ""}at about <b className="num">{hm(slots[0].opensAt)}</b>.
@@ -469,6 +483,32 @@ export function BoardApp({ initial }: { initial: Board | null }) {
 
       <div className="rest">
 
+      {board?.anyTrain && (
+        <OtherTrains
+          board={board}
+          selected={selected}
+          onSelect={(m) => { tapped.current = true; setSelected(m); }}
+          onOpened={(row) => setExtraRows((xs) => [...xs.filter((x) => x.market !== row.market), row])}
+        >
+          {otherToday.length > 0 && (
+            <div className="covered">
+              <h3>Other trains covered today</h3>
+              {otherToday.map((r) => (
+                <Row
+                  key={r.market}
+                  r={r}
+                  label={`${shortStation(r.fromName)} to ${shortStation(r.toName)}`}
+                  active={sel?.market === r.market}
+                  onSelect={() => { tapped.current = true; setSelected(r.market); }}
+                  mine={me?.positions.find((p) => p.market === r.market)?.yes}
+                  paid={paid[r.market]}
+                />
+              ))}
+            </div>
+          )}
+        </OtherTrains>
+      )}
+
       {rowsYesterday.length > 0 && (
         <section className="how" aria-label="Yesterday's trains">
           <h2>Yesterday</h2>
@@ -476,7 +516,7 @@ export function BoardApp({ initial }: { initial: Board | null }) {
             {rowsYesterday.map((r) => (
               <li key={r.market} className={r.state}>
                 <span className="num">{r.std}</span>
-                <span>{r.to === "WHI" ? `from ${shortStation(r.fromName)}` : `to ${shortStation(r.toName)}`}</span>
+                <span>{!isWhitstable(r) ? `${shortStation(r.fromName)} to ${shortStation(r.toName)}` : r.to === "WHI" ? `from ${shortStation(r.fromName)}` : `to ${shortStation(r.toName)}`}</span>
                 {r.settlement ? (
                   <a href={explorerTx(r.settlement.signature)} target="_blank" rel="noreferrer">
                     {yesterdayLabel(r)}
@@ -509,7 +549,7 @@ export function BoardApp({ initial }: { initial: Board | null }) {
             {board.stats.openPool > 0 && <> {money(board.stats.openPool)} sits in today&apos;s open pools.</>}
           </p>
         )}
-        <p>Why Solana: settling a train and paying everyone costs a fraction of a cent and takes about a second. A 26¢ purchase can&apos;t sensibly be taken by card, where a UK card payment costs 20p or more in fees; here it costs about 0.00001 SOL, and my server pays it. Opening a train&apos;s market costs about 0.028 SOL once, so only the trains commuters actually ride get one.</p>
+        <p>Why Solana: settling a train and paying everyone costs a fraction of a cent and takes about a second. A 26¢ purchase can&apos;t sensibly be taken by card, where a UK card payment costs 20p or more in fees; here it costs about 0.00001 SOL, and my server pays it. Opening a train&apos;s market costs about 0.028 SOL once, so {board?.anyTrain ? "a train gets one when commuters ride it or someone asks for it" : "only the trains commuters actually ride get one"}.</p>
       </section>
 
       <PoolLedger board={board} />
@@ -553,10 +593,10 @@ function yesterdayLabel(r: BoardRow): string {
   return "On time";
 }
 
-function Row({ r, day, flip, cross, active, onSelect, mine, paid }: { r: BoardRow; day?: string; flip?: boolean; cross?: boolean; active: boolean; onSelect: () => void; mine?: number; paid?: PaidRecord }) {
+function Row({ r, day, flip, cross, active, onSelect, mine, paid, label }: { r: BoardRow; label?: string; day?: string; flip?: boolean; cross?: boolean; active: boolean; onSelect: () => void; mine?: number; paid?: PaidRecord }) {
   const place = shortStation(r.to === "WHI" ? r.fromName : r.toName);
   // A pinned train from the other direction says which way it ran.
-  const dest = cross ? (r.to === "WHI" ? `From ${place}` : `To ${place}`) : place;
+  const dest = label ?? (cross ? (r.to === "WHI" ? `From ${place}` : `To ${place}`) : place);
   // On load the latest late train replays its settlement: it shows DUE, then the
   // stamp lands on its price.
   const [replay, setReplay] = useState(!!flip);

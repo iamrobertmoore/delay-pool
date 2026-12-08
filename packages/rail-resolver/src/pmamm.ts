@@ -12,6 +12,7 @@ import { encodeMarketName, parseMarketName, runDate as runDateOf, type TrainMark
 import type { RailSource } from "./darwin.js";
 import { parsePoolMemo, type PoolResult } from "./memo.js";
 import { hhmm, londonToUnix } from "./time.js";
+import { isWhitstableRoute } from "./policy.js";
 
 export const PM_AMM_PROGRAM_ID = new PublicKey("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y");
 export const DEVNET_MOCK_USDC = new PublicKey("3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ");
@@ -216,6 +217,8 @@ export async function openMarkets(client: PmAmmClient, rail: RailSource, existin
   const slot = (from: string, date: string, std: string) => `${date} ${std.slice(0, 2)} ${from === "WHI" ? "up" : "down"}`;
   const perSlot = new Map<string, number>();
   for (const m of existing) {
+    // Trains opened on request on other routes do not use up the job's hourly slots.
+    if (!isWhitstableRoute(m.spec)) continue;
     const k = slot(m.spec.from, runDateOf(m.spec.rid), m.spec.std);
     perSlot.set(k, (perSlot.get(k) ?? 0) + 1);
   }
@@ -252,42 +255,50 @@ export async function openMarkets(client: PmAmmClient, rail: RailSource, existin
       if (o.dryRun) { results.push({ spec, seedBps, closesAt, skipped: "dry run" }); continue; }
 
       const marketId = marketIdFor(authority, o.perHour ? `${sk}|${nth}|${o.thresholdMin}` : key);
-      const market = client.marketPda(marketId);
-      const ixs = [
-        ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }),
-        await client.ix.initializeMarket({ authority, marketId, endTs: closesAt, name: encodeMarketName(spec), initialPriceBps: seedBps }),
-        await client.ix.depositLiquidity({ signer: authority, market, amount: Math.round(o.liquidity * 1e6) }),
-      ];
-      let signature: string;
-      try {
-        signature = await client.sendIxs(ixs);
-      } catch (e) {
-        // Another run opened this slot's market a moment ago: the address is taken.
-        if (await client.connection.getAccountInfo(market)) {
-          results.push({ spec, market: market.toBase58(), seedBps, closesAt, skipped: "slot opened by another run" });
-          continue;
-        }
-        throw e;
-      }
-      have.add(key);
-      // Announce the market in the register; retried once, and reported if it fails.
-      let registered = false;
-      for (let attempt = 0; attempt < 2 && !registered; attempt++) {
-        try {
-          await client.sendIxs([memoIx(registerMemo(market, spec), authority)]);
-          registered = true;
-        } catch {
-          /* retry once */
-        }
-      }
-      if (!registered) {
-        results.push({ spec, market: market.toBase58(), signature, seedBps, closesAt, skipped: "opened, not registered" });
-        continue;
-      }
-      results.push({ spec, market: market.toBase58(), signature, seedBps, closesAt });
+      const r = await openOne(client, spec, closesAt, seedBps, o.liquidity, marketId);
+      if (r.signature) have.add(key);
+      results.push(r);
     }
   }
   return results;
+}
+
+/** The market key for one train: the same train always derives the same address. */
+export const trainKey = (spec: TrainMarketSpec) => `${spec.rid}|${spec.from}|${spec.to}|${spec.thresholdMin}`;
+
+/**
+ * Create one train's market, seed its pool and announce it in the register. When the
+ * address is already taken (another run, or another request, opened it a moment ago),
+ * reports it as skipped with the existing market's address.
+ */
+export async function openOne(client: PmAmmClient, spec: TrainMarketSpec, closesAt: number, seedBps: number, liquidity: number, marketId: number): Promise<OpenedMarket> {
+  const authority = client.walletPubkey();
+  const market = client.marketPda(marketId);
+  const ixs = [
+    ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }),
+    await client.ix.initializeMarket({ authority, marketId, endTs: closesAt, name: encodeMarketName(spec), initialPriceBps: seedBps }),
+    await client.ix.depositLiquidity({ signer: authority, market, amount: Math.round(liquidity * 1e6) }),
+  ];
+  let signature: string;
+  try {
+    signature = await client.sendIxs(ixs);
+  } catch (e) {
+    // Another run opened this slot's market a moment ago: the address is taken.
+    if (await client.connection.getAccountInfo(market)) return { spec, market: market.toBase58(), seedBps, closesAt, skipped: "slot opened by another run" };
+    throw e;
+  }
+  // Announce the market in the register; retried once, and reported if it fails.
+  let registered = false;
+  for (let attempt = 0; attempt < 2 && !registered; attempt++) {
+    try {
+      await client.sendIxs([memoIx(registerMemo(market, spec), authority)]);
+      registered = true;
+    } catch {
+      /* retry once */
+    }
+  }
+  if (!registered) return { spec, market: market.toBase58(), signature, seedBps, closesAt, skipped: "opened, not registered" };
+  return { spec, market: market.toBase58(), signature, seedBps, closesAt };
 }
 
 export interface Settlement {

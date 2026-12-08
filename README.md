@@ -92,12 +92,14 @@ pnpm test
 RESOLVER_KEYPAIR_PATH=./devnet-key.json pnpm --dir packages/rail-resolver tick --dry-run
 ```
 
-The web app needs `RESOLVER_KEYPAIR` (a devnet key holding a little SOL and mock USDC) and `CRON_SECRET`. Optional: `RPC_URL`; `RDM_BOARD_URL` and `RDM_BOARD_KEY` for the Rail Data Marketplace "Live Departure Board - Staff Version" product; `RAIL_BASE_URL` and `RAIL_API_KEY` for the fallback relay.
+The web app needs `RESOLVER_KEYPAIR` (a devnet key holding a little SOL and mock USDC) and `CRON_SECRET`. Optional: `RPC_URL`; `RDM_BOARD_URL` and `RDM_BOARD_KEY` for the Rail Data Marketplace "Live Departure Board - Staff Version" product; `RAIL_BASE_URL` and `RAIL_API_KEY` for the fallback relay; `ANY_TRAIN=1` to let visitors open cover on any direct train (`ANY_TRAIN_DAILY_CAP`, default 40 a day).
 
 Uptime: the site runs on Vercel; a GitHub Actions schedule calls the protected job endpoint, with a daily Vercel cron as a fallback. On a public repository the scheduled run keeps calling the job every 10 minutes for almost six hours at a time; the job also stops opening markets before the operator's SOL runs low, so settling and payouts continue.
 
 ## Data and licence
 
 Train data: National Rail Darwin, from the Rail Data Marketplace product "Live Departure Board - Staff Version" (Rail Delivery Group, open licence). Attribution: National Rail. A public Darwin JSON relay is the fallback. This is an unofficial demonstration, not endorsed by National Rail.
+
+Station names and codes (`apps/web/lib/stations.json`): [uk-railway-stations](https://github.com/davwheat/uk-railway-stations) by David Wheatley, built on [Trainline EU's stations data](https://github.com/trainline-eu/stations) and its sources, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The extract in this repository is offered under the same licence.
 
 Built during the Solana Perps and Prediction Markets hackathon: the first commit is 5 December 2026. Uses the pm-AMM program and SDK (MIT). Code: MIT.

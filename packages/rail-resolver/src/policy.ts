@@ -48,14 +48,45 @@ const PRIOR_N = 10;
  */
 export function lateRecords(settlements: Iterable<{ memo: string }>): { up: LateRecord; down: LateRecord } {
   const out = { up: { late: 0, n: 0 }, down: { late: 0, n: 0 } };
+  for (const [key, rec] of Object.entries(routeRecords(settlements))) {
+    const [from, to] = key.split(">") as [string, string];
+    if (!isWhitstableRoute({ from, to })) continue;
+    const side = from === "WHI" ? out.up : out.down;
+    side.n += rec.n;
+    side.late += rec.late;
+  }
+  return out;
+}
+
+/** The scheduled job's own routes. Trains opened on request can run between any other pair of stations. */
+export function isWhitstableRoute(route: Route): boolean {
+  return WHITSTABLE_ROUTES.some((r) => r.from === route.from && r.to === route.to);
+}
+
+/** Late record for every route that has settled at least once, keyed "FROM>TO". */
+export function routeRecords(settlements: Iterable<{ memo: string }>): Record<string, LateRecord> {
+  const out: Record<string, LateRecord> = {};
   for (const { memo } of settlements) {
     const m = /^DelayPool ([A-Z]{3})>([A-Z]{3}) rid \d{15}: .*: (YES|NO)\b/.exec(memo);
     if (!m) continue;
-    const rec = m[1] === "WHI" ? out.up : out.down;
+    const rec = (out[`${m[1]}>${m[2]}`] ??= { late: 0, n: 0 });
     rec.n += 1;
     if (m[3] === "YES") rec.late += 1;
   }
   return out;
+}
+
+/**
+ * Opening price for a train opened on request: that route's own record, shrunk towards
+ * the 30% prior. A Whitstable route uses its direction's record, as the job does.
+ */
+export function seedFor(route: Route, settlements: Iterable<{ memo: string }>): number {
+  const list = [...settlements];
+  if (isWhitstableRoute(route)) {
+    const r = lateRecords(list);
+    return seedPriceBps(route.from === "WHI" ? r.up : r.down);
+  }
+  return seedPriceBps(routeRecords(list)[`${route.from}>${route.to}`] ?? { late: 0, n: 0 });
 }
 
 /**
